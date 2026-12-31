@@ -10,6 +10,10 @@ once and use it in every repository.
 - files that `CLAUDE.md` and `README.md` do not lead to
 - files without a kind
 
+A name in backticks without a folder, such as `stddef.h`, that matches no file is only counted
+as possible; `--possible` lists them. A document that is on your computer but ignored by git gets
+a reminder. Neither is counted as a problem. `CHANGELOG.md` and `SKILL.md` need not be in the index.
+
 `/doc-sort tidy` proposes a folder for each document by its kind, as a numbered
 list. After you say which numbers, it moves those files and corrects the
 references to them, in source comments too. It does not commit, refuses to start

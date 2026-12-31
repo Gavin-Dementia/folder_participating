@@ -396,11 +396,14 @@ def apply(repo, conf, conf_path, moves, kinds, refs):
     except (OSError, Stop) as e:
         raise Stop(f"stopped halfway: {e}\nTo go back: {undo}")
 
-    known = collections.Counter((moves.get(d, d), n) for d, n, _ in before.missing)
+    # an old problem has the same text, or, where the move changed the text, the same line
+    known = collections.Counter((moves.get(d, d), n, text) for d, n, text in before.missing + before.possible)
+    now = collections.Counter(after.missing + after.possible)
+    changed = collections.Counter((d, n) for d, n, _ in (known - now).elements())
     new = []
-    for d, n, text in after.missing:
-        if known[d, n]:
-            known[d, n] -= 1
+    for d, n, text in (now - known).elements():
+        if changed[d, n]:
+            changed[d, n] -= 1
         else:
             new.append(checking.where(d, n, text))
     lost = sorted(set(after.lost or []) - {moves.get(f, f) for f in before.lost or []})

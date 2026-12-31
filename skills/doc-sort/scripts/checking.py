@@ -11,6 +11,7 @@ from places import Place
 
 KINDS = ("rules", "current", "decisions", "todo", "reference")
 ENTRY = ("CLAUDE.md", "README.md")
+NEEDS_NO_INDEX = ("changelog.md", "skill.md")      # people and tools find these by name
 SETTINGS = ".doc-sort.toml"
 # A bare `name.ext` counts as a file reference only for these: `CMakeCache.txt`
 # or `settings.json` are more often a machine's own files than the repository's.
@@ -174,7 +175,7 @@ def sections(text):
 
 # --- the check --------------------------------------------------------------
 
-Result = collections.namedtuple("Result", "every seen docs missing long lost none kinds max_lines "
+Result = collections.namedtuple("Result", "every seen docs missing possible local long lost none kinds max_lines "
                                 "in_decisions unread_refs unknown_sections in_submodules")
 
 
@@ -291,7 +292,9 @@ def analyse(repo, conf, conf_name):
     texts = {f: repo.read(f) for f in docs}
     outline = {}
 
-    missing, leads_to = [], collections.defaultdict(set)
+    # possible: `name.ext` without a folder, often a file of something else
+    missing, possible, leads_to = [], [], collections.defaultdict(set)
+    local, tracked = collections.defaultdict(list), set(repo.files)     # local: git ignores the document
     in_decisions = unread_refs = unknown_sections = in_submodules = 0
     refs = {f: [(r, *repo.resolve(f, r)) for r in references(t, repo.own_url)] for f, t in texts.items()}
     # A bare `name.ext` is a submodule's file if some document gives its full path
@@ -299,7 +302,7 @@ def analyse(repo, conf, conf_name):
     sub_names = {posixpath.basename(p) for rs in refs.values() for _, state, p in rs if state == "submodule"}
 
     for doc in docs:
-        found = {}
+        found = {}      # {(line, text): is it only possible?}
         for ref, state, path in refs[doc]:
             if state == "submodule" or state == "missing" and ref.path in sub_names:
                 in_submodules += path not in repo.submodules   # naming the submodule itself is fine
@@ -309,12 +312,15 @@ def analyse(repo, conf, conf_name):
             if not ref.path.isascii():
                 unread_refs += 1
                 continue
-            label = ref.text
+            label, bare = ref.text, False
+            allow = path and allowed & {*parents(path), *parents(posixpath.normpath(ref.path))}
             if state == "found":
                 if path is None:
                     continue
                 leads_to[doc].add(posixpath.normpath(posixpath.join(path, "README.md"))
                                   if repo.isdir(path) else path)
+                if path.lower().endswith(".md") and path not in tracked and not allow:
+                    local[path].append(where(doc, ref.line, "").rstrip())
                 if not (ref.anchor or ref.section) or not path.lower().endswith(".md"):
                     continue
                 if path not in outline:
@@ -330,13 +336,16 @@ def analyse(repo, conf, conf_name):
                 if not bad:
                     continue
                 label = bad[0]
-            elif allowed & {*parents(path), *parents(posixpath.normpath(ref.path))}:
+            elif allow:
                 continue
-            found.setdefault((ref.line, label), None)
+            else:
+                bare = not ref.link and "/" not in ref.path
+            found[ref.line, label] = bare and found.get((ref.line, label), True)
         if kind(doc, kind_of) == "decisions":
             in_decisions += len(found)
         else:
-            missing += [(doc, n, label) for n, label in found]
+            for (n, label), bare in found.items():
+                (possible if bare else missing).append((doc, n, label))
 
     for entry, k in kind_of.items():
         if k != "ignore" and entry.isascii() and not repo.exists(entry) and not repo.in_submodule(entry):
@@ -352,18 +361,21 @@ def analyse(repo, conf, conf_name):
     reached = [f for f in ENTRY if f in texts]
     for f in reached:
         reached += [t for t in sorted(leads_to[f]) if t in texts and t not in reached]
-    lost = [f for f in docs if f not in reached]
+    lost = [f for f in docs if f not in reached and posixpath.basename(f).lower() not in NEEDS_NO_INDEX]
 
-    return Result(every, seen, docs, missing, long, lost if any(f in texts for f in ENTRY) else None,
+    local = {p: list(dict.fromkeys(at)) for p, at in sorted(local.items()) if repo.ignored(p)}
+
+    return Result(every, seen, docs, missing, possible, local, long, lost if any(f in texts for f in ENTRY) else None,
                   [f for f in docs if kind(f, kind_of) is None] if any(k in KINDS for k in kind_of.values()) else [],
                   collections.Counter(kind(f, kind_of) for f in docs), max_lines,
                   in_decisions, unread_refs, unknown_sections, in_submodules)
 
 
-def check(repo, conf, conf_name, map=None, unlisted=False):
+def check(repo, conf, conf_name, map=None, unlisted=False, list_possible=False):
     r = analyse(repo, conf, conf_name)
     if map:     # what is wrong in its rows is listed there
-        r = r._replace(missing=[m for m in r.missing if m[0] != map.doc or m[1] not in map.lines])
+        r = r._replace(**{key: [m for m in getattr(r, key) if m[0] != map.doc or m[1] not in map.lines]
+                          for key in ("missing", "possible")})
     aside = []
     if len(r.every) > len(r.seen):
         aside.append(f"{len(r.every) - len(r.seen)} ignored")
@@ -380,7 +392,11 @@ def check(repo, conf, conf_name, map=None, unlisted=False):
     else:
         print(f"no {SETTINGS}: kinds are not checked")
 
-    notes = []
+    notes = [f"{p} is only on this computer, git ignores it: {', '.join(at)}" for p, at in r.local.items()]
+    if r.possible:
+        text = f"{len(r.possible)} possible: names without a folder that match no file"
+        notes.append(text + ":" + "".join(f"\n      {where(*m)}" for m in r.possible) if list_possible
+                     else text + " (check --possible lists them)")
     if r.in_decisions:
         notes.append(f"{r.in_decisions} in decisions, not listed: old names are normal there")
     if r.unread_refs:

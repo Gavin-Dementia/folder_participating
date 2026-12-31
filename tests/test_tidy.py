@@ -281,6 +281,13 @@ class Tidy(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("missing reference: docs/c.md:1  x/", out)
 
+    def test_a_name_without_a_folder_that_breaks_is_a_new_problem(self):
+        self.commit({"README.md": "[a](a/x.md) [b](b/x.md)\n`x.md` `stddef.h`", "a/x.md": "", "b/x.md": ""})
+        plan = "".join(f'[[file]]\npath = "{d}/x.md"\nkind = "todo"\nto = "todo/{d}.md"\n' for d in "ab")
+        code, out = self.tidy(plan, "--pick", "all", "--apply")
+        self.assertEqual(code, 1, out)
+        self.assertIn("New problems (1)\n  missing reference: README.md:2  x.md\n", out)
+
 
 if __name__ == "__main__":
     unittest.main()

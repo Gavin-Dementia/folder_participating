@@ -59,10 +59,11 @@ class Check(unittest.TestCase):
                 "```", "`gone9.md` [z](gone9.md)", "```",
                 "`[not a link](gone10.md)`",
             ]),
-        })
+        }, "--possible")
         found = [f"gone{i}." in out for i in range(1, 11)]
         self.assertEqual(found, [True] * 8 + [False] * 2, out)
-        self.assertIn("Missing references (8)", out)
+        self.assertIn("Missing references (6)\n", out)
+        self.assertIn("2 possible", out)
 
     def test_links_are_relative_and_spaces_are_decoded(self):
         code, out = self.check({"README.md": "[a](docs/a%20b.md)",
@@ -137,7 +138,7 @@ class Check(unittest.TestCase):
                               "`tools/xy.md` `b.ps1`"}
         code, out = self.check(files)
         self.assertEqual(code, 1)
-        self.assertIn("Missing references (2)\n  README.md:1  tools/xy.md\n  README.md:1  b.ps1", out)
+        self.assertIn("Missing references (1)\n  README.md:1  tools/xy.md\n  - 1 possible", out)
         self.assertIn("Submodules (1)\n  tools/x  https://github.com/me/x.git", out)
         self.assertIn("3 references into them", out)
         self.assertNotIn("secret", out)
@@ -145,6 +146,52 @@ class Check(unittest.TestCase):
         self.write({"tools/x/README.md": "[x](gone.md)\n" * 400, "tools/x/b.ps1": ""})
         subprocess.run(["git", "init", "-q", str(self.root / "tools/x")], check=True)
         self.assertEqual(self.check({})[1], out)
+
+    def test_a_name_without_a_folder_is_only_possible(self):
+        files = {"README.md": "`stddef.h` `x.html#a`\n`y.md:3` `z.md` §2 [a](a.md)", "a.md": "`stddef.h`"}
+        code, out = self.check(files)
+        self.assertEqual(code, 0, out)
+        self.assertIn("Missing references (0)\n  - 5 possible: names without a folder that match no file "
+                      "(check --possible lists them)\n", out)
+        self.assertNotIn("stddef.h", out)
+        code, out = self.check({}, "--possible")
+        self.assertEqual(code, 0, out)
+        self.assertIn("match no file:\n      README.md:1  stddef.h\n      README.md:1  x.html#a\n"
+                      "      README.md:2  y.md:3\n      README.md:2  z.md\n      a.md:1  stddef.h\n", out)
+        # a link, a path, a missing section and an entry in the settings are problems as before
+        code, out = self.check({"README.md": "[l](gone.md) `./gone.md` `docs/gone.md` `a.md#nope` [a](a.md) `stddef.h`",
+                                ".doc-sort.toml": 'many_topics = ["gone.cpp"]\nallow_missing = ["stddef.h"]\n'})
+        self.assertEqual(code, 1)
+        self.assertIn("Missing references (5)\n", out)
+        self.assertIn("  .doc-sort.toml  gone.cpp\n", out)
+        self.assertNotIn("possible", out)
+
+    def test_names_in_decisions_are_counted_there(self):
+        out = self.check({".doc-sort.toml": 'decisions = ["d.md"]\ncurrent = ["README.md"]\n',
+                          "README.md": "[d](d.md)", "d.md": "`old.h` `d/old.md`"}, "--possible")[1]
+        self.assertIn("2 in decisions, not listed", out)
+        self.assertNotIn("possible", out)
+
+    def test_changelog_and_skill_need_not_be_in_the_index(self):
+        code, out = self.check({"README.md": "x", "CHANGELOG.md": "", "skills/x/SKILL.md": "[m](more.md)",
+                                "skills/x/more.md": "", "skills/x/MY-SKILL.md": "", "p/changelog.md": ""})
+        self.assertEqual(code, 1)
+        self.assertIn("Not in the index (2)\n  skills/x/MY-SKILL.md\n  skills/x/more.md\n", out)
+        self.assertEqual(self.check({"CHANGELOG.md": "[g](gone.md)"})[1].count("CHANGELOG.md:1  gone.md"), 1)
+
+    def test_documents_only_on_this_computer(self):
+        files = {".gitignore": "plans/\nbuild/\nlocal.md\n", "plans/p.md": "", "build/out.html": "", "local.md": "",
+                 "README.md": "[p](plans/p.md)\n`plans/p.md` [b](build/out.html) `local.md` `plans/` [d](d.md)",
+                 "d.md": "`plans/p.md`", ".doc-sort.toml": 'decisions = ["d.md"]\ncurrent = ["README.md"]\n'}
+        code, out = self.check(files)
+        self.assertEqual(code, 0, out)
+        self.assertIn("  - local.md is only on this computer, git ignores it: README.md:2\n"
+                      "  - plans/p.md is only on this computer, git ignores it: README.md:1, README.md:2, d.md:1\n", out)
+        self.assertEqual(out.count("only on this computer"), 2)
+        out = self.check({".doc-sort.toml": 'allow_missing = ["plans/", "local.md"]\n'})[1]
+        self.assertNotIn("only on this computer", out)
+        subprocess.run(["git", "-C", str(self.root), "add", "-f", "plans/p.md", "local.md"], check=True)
+        self.assertNotIn("only on this computer", self.check({".doc-sort.toml": ""})[1])     # tracked after all
 
     def test_no_submodules_no_section(self):
         self.assertNotIn("Submodules", self.check({"README.md": "`.git/hooks/x`"})[1])

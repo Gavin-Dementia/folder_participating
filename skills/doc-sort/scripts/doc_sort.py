@@ -1,6 +1,6 @@
 """Check and tidy a git repository's .md files.
 
-    python doc_sort.py check [--repo DIR] [--config FILE] [--unlisted]
+    python doc_sort.py check [--repo DIR] [--config FILE] [--possible] [--unlisted]
     python doc_sort.py where PATH_OR_TOPIC ... [--repo DIR] [--config FILE]
     python doc_sort.py tidy --plan FILE [--pick all|1,3-5] [--except 2] [--edits] [--apply]
 
@@ -34,6 +34,8 @@ def main():
         p.add_argument("--repo", default=".", help="a folder in the repository (default: here)")
         p.add_argument("--config", help=f"settings file (default: {checking.SETTINGS} at the repository's top)")
         if name == "check":
+            p.add_argument("--possible", action="store_true",
+                           help="also list the names without a folder that match no file")
             p.add_argument("--unlisted", action="store_true", help="also list the files that no row of the map covers")
         if name == "where":
             p.add_argument("what", nargs="+", help="a path from the repository's top, or a topic")
@@ -49,7 +51,7 @@ def main():
         conf = checking.load_settings(path) if args.config or os.path.exists(path) else {}
         if args.command == "check":
             the_map = mapping.load(repo, conf) if conf.get("map") or args.unlisted else None
-            return 1 if checking.check(repo, conf, os.path.basename(path), the_map, args.unlisted) else 0
+            return 1 if checking.check(repo, conf, os.path.basename(path), the_map, args.unlisted, args.possible) else 0
         if args.command == "where":
             return 1 if mapping.where(repo, conf, args.what) else 0
         return 1 if tidying.tidy(repo, conf, path, args) else 0

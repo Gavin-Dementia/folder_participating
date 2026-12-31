@@ -21,6 +21,9 @@ not by the steps of a job.
 - **Settings name files as well as folders.** One folder can hold several kinds.
 - **Missing references in `decisions` are counted, not listed.** History names
   things that were later removed.
+- **A bare name that matches no file is only possible.** In seven repositories 21 of 22
+  were system headers, examples or generated files. After `tidy` it does count: there it
+  is known that the move broke it.
 - **Names in English.** Commands, settings, output and file names.
 - **Non-ASCII file names are left for later**, and their number is printed, so a
   short result is not taken for a complete one.
@@ -33,6 +36,13 @@ not by the steps of a job.
 [ICM](https://github.com/RinDig/Interpretable-Context-Methodology). The check covers
 section references that are already written. A table in `CLAUDE.md` (task, file,
 section) is drafted by Claude during `tidy` and agreed to separately.
+
+## Skill text
+
+- **One file per command that needs judgement** (`tidy.md`, `init.md`, `layers.md`, `guide.md`),
+  read when it is used. `check` runs most often and needs none of them.
+- **The script's path stands only in `SKILL.md`**: the plugin's folder is filled in there, not in
+  files that are read later.
 
 ## Init
 
