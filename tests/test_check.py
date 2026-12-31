@@ -123,6 +123,31 @@ class Check(unittest.TestCase):
         self.assertIn("Missing references (1)\n  README.md:1  /gone.md", out)
         self.assertIn("Not in the index (0)", out)
 
+    def add_submodule(self, path, url):
+        git = ["git", "-C", str(self.root)]
+        subprocess.run([*git, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},{path}"], check=True)
+        subprocess.run([*git, "config", "-f", ".gitmodules", f"submodule.{path}.path", path], check=True)
+        subprocess.run([*git, "config", "-f", ".gitmodules", f"submodule.{path}.url", url], check=True)
+        (self.root / path).mkdir(parents=True)
+
+    def test_submodule_is_named_but_not_checked(self):
+        self.add_submodule("tools/x", "https://user:secret@github.com/me/x.git")
+        files = {"README.md": "`tools/x/` `tools/x/a.ps1` `a.ps1` [g](tools/x/README.md#nope) "
+                              "`tools/xy.md` `b.ps1`"}
+        code, out = self.check(files)
+        self.assertEqual(code, 1)
+        self.assertIn("Missing references (2)\n  README.md:1  tools/xy.md\n  README.md:1  b.ps1", out)
+        self.assertIn("Submodules (1)\n  tools/x  https://github.com/me/x.git", out)
+        self.assertIn("3 references into them", out)
+        self.assertNotIn("secret", out)
+        # the same answer once it is downloaded
+        self.write({"tools/x/README.md": "[x](gone.md)\n" * 400, "tools/x/b.ps1": ""})
+        subprocess.run(["git", "init", "-q", str(self.root / "tools/x")], check=True)
+        self.assertEqual(self.check({})[1], out)
+
+    def test_no_submodules_no_section(self):
+        self.assertNotIn("Submodules", self.check({"README.md": "`.git/hooks/x`"})[1])
+
     def test_folder_mention_reaches_only_its_readme(self):
         code, out = self.check({"README.md": "`docs/`", "docs/README.md": "", "docs/b.md": ""})
         self.assertIn("Not in the index (1)\n  docs/b.md", out)

@@ -24,6 +24,9 @@ git, nothing else. `--repo DIR` checks another folder, `--config FILE` uses
 settings from elsewhere. Exit code: 0 nothing found, 1 problems listed, 2 could
 not run (the message says why).
 
+Submodules are other projects: the output names them and does not check them.
+They are not problems to fix.
+
 It only reads. Report what it printed, including the numbers of files and
 references it skipped. Do not fix anything unless the user asks. A hit can be a
 false one, such as a name used as an example: read the line before calling it

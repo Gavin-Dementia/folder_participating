@@ -24,6 +24,9 @@ not by the steps of a job.
 - **Names in English.** Commands, settings, output and file names.
 - **Non-ASCII file names are left for later**, and their number is printed, so a
   short result is not taken for a complete one.
+- **Submodules are named, not checked.** They belong to other projects. The
+  answer is the same whether they are downloaded or not. Whether a repository
+  should describe its submodules in a document of its own is still open.
 - **`Class::member` is not checked.** It belongs to C++ projects.
 
 "Which file, which section" is an idea from

@@ -34,6 +34,9 @@ in [`examples/`](examples/).
 ## Limits
 
 - Files with non-ASCII names are not read. The output says how many were skipped.
+- Submodules are other projects: they are listed with their address, and neither
+  their files nor references into them are checked. A bare file name counts as a
+  submodule's only if some document also gives its full path there.
 - References inside code blocks, and commands with spaces in backticks, are not looked at.
 - A path in backticks is reported only when it is clearly one: it names a `.md`
   file, or its first folder exists. If a whole folder is gone, other paths into it are missed.

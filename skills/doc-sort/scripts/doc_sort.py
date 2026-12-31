@@ -162,6 +162,7 @@ class Repo:
         # tracked files plus new ones git does not ignore
         listed = git(self.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
         self.files = sorted({f for f in listed.split("\0") if f and self.exists(f)})
+        self.submodules = self.find_submodules()
         # links to this repository's own GitHub pages are links to its files
         config = subprocess.run(["git", "-C", self.root, "config", "--get", "remote.origin.url"],
                                 capture_output=True, text=True).stdout.strip()
@@ -171,6 +172,26 @@ class Repo:
         self.by_name = collections.defaultdict(list)
         for f in self.files:
             self.by_name[posixpath.basename(f)].append(f)
+
+    def find_submodules(self):
+        """{path: address} of the other projects this one contains."""
+        staged = git(self.root, "ls-files", "-z", "--stage").split("\0")
+        paths = [s.split("\t", 1)[1] for s in staged if s.startswith("160000 ")]
+        if not paths:
+            return {}
+        conf = collections.defaultdict(dict)
+        if self.exists(".gitmodules"):
+            for item in git(self.root, "config", "-z", "-f", os.path.join(self.root, ".gitmodules"),
+                            "--list").split("\0"):
+                key, _, value = item.partition("\n")
+                name, _, field = key.rpartition(".")
+                conf[name][field] = value
+        urls = {c.get("path"): c.get("url") for c in conf.values()}
+        # an address can hold a user name and password: leave them out
+        return {p: re.sub(r"//[^/@]*@", "//", urls.get(p) or "(no address in .gitmodules)") for p in paths}
+
+    def in_submodule(self, path):
+        return any(p in self.submodules for p in parents(path))
 
     def exists(self, path):
         return os.path.exists(os.path.join(self.root, path))
@@ -183,8 +204,9 @@ class Repo:
             return f.read()
 
     def resolve(self, doc, ref):
-        """(state, path): state is 'found', 'missing' or 'unknown' (not clearly a
-        path in this repository, so nothing is claimed about it)."""
+        """(state, path): state is 'found', 'missing', 'submodule' (another
+        project's, downloaded or not) or 'unknown' (not clearly a path in this
+        repository, so nothing is claimed about it)."""
         if not ref.path:
             return ("found", doc) if ref.link else ("unknown", None)
         here = posixpath.dirname(doc)
@@ -200,8 +222,11 @@ class Repo:
         if not tries:
             return "unknown", None
         for t in tries:
-            if self.exists(t):
+            if self.exists(t) and not self.in_submodule(t):
                 return "found", t
+        for t in tries:
+            if self.in_submodule(t):
+                return "submodule", t
         if ref.link:
             return "missing", tries[0]
         if "/" not in ref.path:
@@ -211,6 +236,8 @@ class Repo:
             if same:
                 return "found", same[0] if len(same) == 1 else None
             return "missing", tries[0]
+        if ref.path.startswith(".git/"):
+            return "unknown", None
         # `a/b`: a path if it names a document, or if folder a is really there
         first = [posixpath.normpath(posixpath.join(base, ref.path.split("/")[0])) for base in ("", here)]
         if ref.path.endswith(".md") or any(self.isdir(f) for f in first):
@@ -229,12 +256,18 @@ def check(repo, conf, conf_name):
     outline = {}
 
     missing, leads_to = [], collections.defaultdict(set)
-    in_decisions = unread_refs = unknown_sections = 0
+    in_decisions = unread_refs = unknown_sections = in_submodules = 0
+    refs = {f: [(r, *repo.resolve(f, r)) for r in references(t, repo.own_url)] for f, t in texts.items()}
+    # A bare `name.ext` is a submodule's file if some document gives its full path
+    # there. Looking inside would give another answer once it is downloaded.
+    sub_names = {posixpath.basename(p) for rs in refs.values() for _, state, p in rs if state == "submodule"}
 
     for doc in docs:
         found = {}
-        for ref in references(texts[doc], repo.own_url):
-            state, path = repo.resolve(doc, ref)
+        for ref, state, path in refs[doc]:
+            if state == "submodule" or state == "missing" and ref.path in sub_names:
+                in_submodules += path not in repo.submodules   # naming the submodule itself is fine
+                continue
             if state == "unknown":
                 continue
             if not ref.path.isascii():
@@ -270,7 +303,7 @@ def check(repo, conf, conf_name):
             missing += [f"{doc}:{n}  {label}" for n, label in found]
 
     for entry, k in kind_of.items():
-        if k != "ignore" and entry.isascii() and not repo.exists(entry):
+        if k != "ignore" and entry.isascii() and not repo.exists(entry) and not repo.in_submodule(entry):
             slash = "/" if not entry.endswith(".md") else ""
             missing.append(f"{conf_name}  {entry}{slash}")
 
@@ -315,6 +348,10 @@ def check(repo, conf, conf_name):
     none = [f for f in docs if kind(f, kind_of) is None] if kind_of else []
     if kind_of:
         block("No kind", none)
+    if repo.submodules:
+        s = "s" * (in_submodules != 1)
+        block("Submodules", [f"{p}  {url}" for p, url in repo.submodules.items()],
+              [f"other projects: not read, {in_submodules} reference{s} into them not checked"])
     return bool(missing or long or lost or none)
 
 
