@@ -18,6 +18,11 @@ from places import SOURCE_ROOTS, Place
 
 COLUMNS = ("topic", "before changing", "details")
 SAME_TITLE = {"read before changing": "before changing"}
+# `/doc-sort where src/a.cpp "Ray tracing"`: the words after it, as long as each is
+# quoted, a path or a <placeholder>. A line may break between them.
+GAP = r"(?:[ \t]+|[ \t]*\r?\n[ \t]*)"
+QUOTED = r"\"[^\"`]{1,120}\"|'[^'`]{1,120}'"
+ASKED = re.compile(rf"/doc-sort{GAP}where((?:{GAP}(?:{QUOTED}|<[^<>`]*>|[^\s`\"'<>]*[/\\][^\s`\"'<>]*))+)")
 Row = collections.namedtuple("Row", "line topic paths details")
 
 
@@ -94,7 +99,7 @@ class Map:
                 why = self.unreadable(ref)
                 if why:
                     add(f"{ref.text}{f' §{ref.section}' if ref.section else ''}  {why}")
-        return list(dict.fromkeys(out)) + self.wrong_names()
+        return list(dict.fromkeys(out)) + self.wrong_names() + self.wrong_topics()
 
     def uncovered(self, names):
         """What to say about files that no row covers. It looks only under the
@@ -164,6 +169,26 @@ class Map:
                         said = plain(m[name]).rstrip(".,;:").casefold()
                         if not any(re.match(re.escape(said) + r"(?!\w)", known) for known in names):
                             out.append(checking.where(f, n, f"\"{m[name]}\" is neither a topic nor a heading there"))
+        return out
+
+    def wrong_topics(self):
+        """`/doc-sort where "Some topic"` in a document, when the map has no such topic."""
+        topics, out = {r.topic.casefold() for r in self.rows}, []
+        for f in self.repo.files:
+            if not f.lower().endswith(".md") or not f.isascii():
+                continue
+            if kind(f, self.conf.get("kind_of", {})) in ("ignore", "decisions"):
+                continue
+            text = self.repo.raw(f) or ""
+            for m in ASKED.finditer(text):
+                for q in re.finditer(QUOTED, m[1]):
+                    name = plain(q[0][1:-1])
+                    # a path, a placeholder or a file's name is not a topic
+                    if (name.casefold() in topics or re.search(r"[/\\<>*{}]|\.\.\.|…", name)
+                            or re.fullmatch(r"(?:(?:a|the) )?topic(?: name)?", name, re.I) or name in self.repo.by_name):
+                        continue
+                    line = text.count("\n", 0, m.start(1) + q.start()) + 1
+                    out.append(checking.where(f, line, f'/doc-sort where "{name}": no such topic'))
         return out
 
     def is_doc(self, path):
@@ -252,22 +277,27 @@ def where(repo, conf, queries):
     m = load(repo, conf)
     if not m.rows:
         raise Stop(m.problems()[0])
-    lost = False
-    for i, q in enumerate(queries):
+    lost = reminded = False
+    answers = [(q, *m.where(q)) for q in queries]
+    printed = {r.line for _, found, _ in answers for r in found}
+    others = [r.topic for r in m.rows if r.line not in printed]
+    for i, (q, found, wider) in enumerate(answers):
         print(("\n" if i else "") + q)
-        found, wider = m.where(q)
         for r in found:
             print(f"  topic: {r.topic}")
             for place in dict.fromkeys(m.place(ref) for ref in r.details):
                 print(f"  read:  {place}")
         if wider:
             print(f"  wider, not needed for this alone: {', '.join(r.topic for r in wider)}")
-        others = [r.topic for r in m.rows if r not in found]
         if others and m.many(q):
-            print(f"  also:  this file holds many topics. Ask for the one you change by name too: {', '.join(others)}")
+            reminded = True
+            print("  also:  holds many topics, see the end")
         if not found:
             lost = True
             inside = m.inside(q)
             print(f"  not in the map. Overview: {m.doc}")
             print(f"  topics{' inside it' if inside else ''}: {', '.join(r.topic for r in inside or m.rows)}")
+    if reminded:
+        print("\nWhere a file holds many topics, ask for the one you change by name too.")
+        print(f"  other topics: {', '.join(others)}")
     return lost

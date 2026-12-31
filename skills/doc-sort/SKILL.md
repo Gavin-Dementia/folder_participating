@@ -50,8 +50,8 @@ python "${CLAUDE_PLUGIN_ROOT}/skills/doc-sort/scripts/doc_sort.py" where src/sha
 
 It takes paths from the repository's top, modules (`vulkan/frame`) or topics,
 several at once, and prints
-the file and lines to read. Read those and stop there. If it adds that the file holds
-many topics, look up the topic you are changing by name as well. If the path is not in the
+the file and lines to read. Read those and stop there. If it adds that a file holds
+many topics, pick the one you are changing from the list at the end and look it up by name. If the path is not in the
 map it says so: go to the overview it names, do not guess a topic. Exit code 1:
 something was not found; 2: no map is set, or it cannot be read.
 

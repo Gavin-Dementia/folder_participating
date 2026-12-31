@@ -252,19 +252,53 @@ class Map(unittest.TestCase):
         self.assertIn("no map is set", out)
 
     def test_a_file_with_many_topics_brings_a_reminder(self):
-        also = "  also:  this file holds many topics"
+        also = "  also:  holds many topics, see the end\n"
+        end = "\nWhere a file holds many topics, ask for the one you change by name too.\n  other topics: "
         for written in ("src/main.cpp", "main.cpp"):
             self.write({".doc-sort.toml": CONF + f'many_topics = ["{written}"]\n'})
-            code, out = self.run_tool("where", "src/main.cpp", "src\\main.cpp", "src/rt/a.cpp", "src/", "Rendering")
+            code, out = self.run_tool("where", "src/main.cpp", "src\\main.cpp", "src/camera.cpp", "src/", "Rendering")
             self.assertEqual(code, 0, out)
             self.assertEqual(out.count(also), 2, out)
-            self.assertIn(also + ". Ask for the one you change by name too: Ray tracing, Denoiser, Camera\n", out)
+            self.assertTrue(out.endswith(end + "Ray tracing, Denoiser\n"), out)     # once, without those printed above
+            self.assertEqual(out.count("other topics"), 1)
+            self.assertNotIn("many topics", self.run_tool("where", "src/rt/a.cpp", "Rendering")[1])
             self.assertEqual(self.run_tool("check")[0], 0)
         self.modules([("A", "`src/rt/`"), ("B", "`shaders/`")])
         self.write({".doc-sort.toml": CONF + 'many_topics = ["include/vk/b.h", "src/rt/"]\n'})
         for query, topics in (("src/vk/b.cpp", "A, B"), ("src/rt/a.cpp", "B")):     # in no row; its pair is listed
-            self.assertIn(also + f". Ask for the one you change by name too: {topics}\n", self.run_tool("where", query)[1])
-        self.assertNotIn(also, self.run_tool("where", "src/vk/rt/a.cpp")[1])
+            out = self.run_tool("where", query)[1]
+            self.assertIn(also, out)
+            self.assertTrue(out.endswith(end + topics + "\n"), out)
+        self.assertNotIn("many topics", self.run_tool("where", "src/rt/a.cpp", "B")[1], "no other topic is left to name")
+
+    def test_topics_that_documents_tell_you_to_ask_for(self):
+        good = """`/doc-sort where "Ray tracing"` and `/doc-sort where "ray TRACING" "Camera"`, `/doc-sort where <paths>`,
+`/doc-sort where "<topic>"`, `/doc-sort where "topic"`, `/doc-sort where src/rt/a.cpp "Denoiser"`, `/doc-sort where
+"Ray
+tracing"`. Run /doc-sort where first, then say "yes". `/doc-sort where "src/gone.cpp"` `/doc-sort where "a.cpp"`
+`/doc-sort where "..."` `/doc-sort where` "Nope" `/doc-sort check` "Nope" `/doc-sort where X`
+"""
+        self.write({"docs/rt.md": GOOD.split("| Topic")[0] + "## 1. Rays\n## 2. Denoising\n" + good})
+        code, out = self.run_tool("check")
+        self.assertEqual(code, 0, out)
+        bad = ('x\n`/doc-sort where "Shadow maps"` `/doc-sort where src/rt/a.cpp "Ray"`\n```\n/doc-sort where \'Cameras\'\n```\n'
+               '`/doc-sort where\n"Lost\nname"`')
+        for eol in ("\n", "\r\n"):
+            self.write({"docs/rt.md": "## 1. Rays\n## 2. Denoising\n", "docs/overview.md": (GOOD + bad).replace("\n", eol)})
+            code, out = self.run_tool("check")
+            first = GOOD.count("\n") + 2
+            self.assertEqual(code, 1, out)
+            self.assertIn("Map (4)\n", out)
+            for line, name in ((first, "Shadow maps"), (first, "Ray"), (first + 2, "Cameras"), (first + 5, "Lost name")):
+                self.assertIn(f'  docs/overview.md:{line}  /doc-sort where "{name}": no such topic\n', out)
+
+    def test_topics_asked_for_are_not_checked_in_history_or_without_a_map(self):
+        ask = '`/doc-sort where "Nope"`'
+        self.write({".doc-sort.toml": CONF + 'decisions = ["d/"]\nignore = ["i/"]\ncurrent = ["docs/", "README.md"]\n',
+                    "README.md": "[o](docs/overview.md) [r](docs/rt.md) [d](d/a.md)", "d/a.md": ask, "i/a.md": ask})
+        self.assertEqual(self.run_tool("check")[0], 0)
+        self.write({".doc-sort.toml": 'ignore = ["i/"]\n'})
+        self.assertNotIn("Nope", self.run_tool("check")[1])
 
     def test_many_topics_names_files_that_exist(self):
         for conf in (CONF, ""):

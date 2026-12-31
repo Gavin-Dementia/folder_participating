@@ -18,6 +18,8 @@ none, propose a new file: `docs/guides/documents.md` where `docs/guides/` exists
    (link it; the closest path wins), read what its row names and stop there; with
    the plugin, `/doc-sort where <file>` does the same. If the settings have
    `many_topics`, name those files and say to look up the topic too.
+   Put a topic in quotes, `/doc-sort where "Shadows"`: the check then notices when it
+   is renamed.
    Without a map: start from the index. Do not mention `where`, it would fail.
 3. **What do I update when I add, move or rename something?** Only what this
    repository has: the index for a document, the map's row for a source file,

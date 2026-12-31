@@ -69,6 +69,8 @@ in [`examples/`](examples/).
   split over two lines, are listed for you to look at.
 - With a map set, `check` also looks at names quoted right beside the overview's name, such as
   `"Shadows" in overview.md`, in every text file. Other wordings, and quotes split over two lines, are missed.
+  In documents it looks at topics quoted after `/doc-sort where`, such as `/doc-sort where "Shadows"`; without
+  quotes they are missed.
 - Only a source folder at the repository's top is left out of a module's name, not one further down.
 - Section numbers (`§3`) are checked only in files with numbered headings.
 
