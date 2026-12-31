@@ -1,4 +1,4 @@
-"""The map in an overview: the check's extra section and `find`."""
+"""The map in an overview: the check's extra section and `where`."""
 import subprocess
 import sys
 import tempfile
@@ -57,7 +57,7 @@ class Map(unittest.TestCase):
         code, out = self.run_tool("check")
         self.assertEqual(code, 0, out)
         self.assertNotIn("Map", out)
-        code, out = self.run_tool("find", "src/main.cpp")
+        code, out = self.run_tool("where", "src/main.cpp")
         self.assertEqual(code, 2)
         self.assertIn("no map is set", out)
 
@@ -69,7 +69,7 @@ class Map(unittest.TestCase):
             got, out = self.run_tool("check")
             self.assertEqual(got, code, out)
             self.assertIn(why, out)
-        self.assertEqual(self.run_tool("find", "src/")[0], 2)
+        self.assertEqual(self.run_tool("where", "src/")[0], 2)
 
     def test_problems_in_rows(self):
         for row, why in [
@@ -129,7 +129,7 @@ class Map(unittest.TestCase):
                     "d/a.md": '"Nope" in overview.md', "i/a.md": '"Nope" in overview.md'})
         self.assertEqual(self.run_tool("check")[0], 0)
 
-    def test_find_by_path(self):
+    def test_where_by_path(self):
         root = str(self.root)
         for query, topic, place in [
                 ("src/rt/a.cpp", "Ray tracing", "docs/rt.md  9 lines"), ("src/rt/", "Ray tracing", "docs/rt.md  9 lines"),
@@ -139,16 +139,16 @@ class Map(unittest.TestCase):
                 ("src/rt/denoise.cpp", "Denoiser", "docs/rt.md  lines 7-9  (2. Denoising)"),
                 ("src/camera.cpp", "Camera", "docs/overview.md  lines 10-13  (Camera (Phase 3))"),
                 ("src/main.cpp", "Rendering", "docs/rt.md  lines 3-6  (1. Rays)")]:
-            code, out = self.run_tool("find", query)
+            code, out = self.run_tool("where", query)
             self.assertEqual(code, 0, (query, out))
             self.assertIn(f"  topic: {topic}\n  read:  {place}", out)
             self.assertEqual(out.count("topic:"), 1)
         self.assertIn("wider, not needed for this alone: Ray tracing, Rendering",
-                      self.run_tool("find", "src/rt/denoise.cpp")[1])
+                      self.run_tool("where", "src/rt/denoise.cpp")[1])
 
-    def test_find_lists_every_row_that_is_equally_close(self):
+    def test_where_lists_every_row_that_is_equally_close(self):
         self.table("| A | `src/rt/` | [r](rt.md) |\n| B | `src/rt/` | [r](rt.md) |\n| C | `src/` | [r](rt.md) |")
-        out = self.run_tool("find", "src/rt/a.cpp")[1]
+        out = self.run_tool("where", "src/rt/a.cpp")[1]
         self.assertIn("topic: A", out)
         self.assertIn("topic: B", out)
         self.assertNotIn("topic: C", out)
@@ -156,22 +156,62 @@ class Map(unittest.TestCase):
     def test_a_deeper_path_is_closer_even_when_it_is_shorter(self):
         self.write({"include/renderer/ui/x.h": ""})
         self.table("| Wide | `include/renderer/` | [r](rt.md) |\n| UI | `*/renderer/ui/` | [r](rt.md) |")
-        out = self.run_tool("find", "include/renderer/ui/x.h")[1]
+        out = self.run_tool("where", "include/renderer/ui/x.h")[1]
         self.assertIn("topic: UI", out)
         self.assertIn("alone: Wide", out)
 
-    def test_find_by_topic_and_not_found(self):
-        code, out = self.run_tool("find", "ray TRACING", "shaders/sky.frag", "shaders/", "Clouds")
+    def modules(self, rows, *more):
+        self.write({f: "" for f in ("src/vk/rt/a.cpp", "include/vk/rt/a.h", "src/vk/b.cpp", "include/vk/b.h",
+                                    "src/vk/rt/deep/c.cpp", "shaders/x.comp", "tools/src/vk/rt/t.cpp", *more)})
+        return self.table("\n".join(f"| {t} | {p} | [r](rt.md) |" for t, p in rows))
+
+    def topics(self, query):
+        out = self.run_tool("where", query)[1]
+        return [line[9:] for line in out.splitlines() if line.startswith("  topic: ")]
+
+    def test_a_module_covers_source_and_header(self):
+        for written in ("`vk/rt`", "`vk/rt/`", "`VK/RT/`"):
+            code, out = self.modules([("RT", written), ("VK", "`vk/`")])
+            self.assertEqual(code, 0, out)
+            for f in ("src/vk/rt/a.cpp", "include/vk/rt/a.h", "include\\vk\\rt\\a.h", "src/vk/rt/deep/c.cpp", "vk/rt", "a.h"):
+                self.assertEqual(self.topics(f), ["RT"], (written, f))
+            self.assertEqual(self.topics("include/vk/b.h"), ["VK"])
+            self.assertEqual(self.topics("tools/src/vk/rt/t.cpp"), [], "only a source folder at the top is left out")
+
+    def test_modules_and_full_paths_together_the_closest_wins(self):
+        self.modules([("Wide", "`src/vk/`, `include/vk/`"), ("RT", "`vk/rt/`"), ("Deep", "`src/vk/rt/deep/`"),
+                      ("Header", "`include/vk/rt/a.h`"), ("All", "`src/`"), ("B", "`vk/b.*`")])
+        for f, topic in [("src/vk/rt/a.cpp", "RT"), ("include/vk/rt/a.h", "Header"), ("src/vk/rt/deep/c.cpp", "Deep"),
+                         ("src/vk/new.cpp", "Wide"), ("src/main.cpp", "All"), ("src/vk/b.cpp", "B"), ("include/vk/b.h", "B")]:
+            self.assertEqual(self.topics(f), [topic], f)
+        self.modules([("Module", "`vk/rt/deep/`"), ("Star", "`*/vk/rt/`")])
+        self.assertEqual(self.topics("src/vk/rt/deep/c.cpp"), ["Module"])
+
+    def test_a_module_can_be_asked_for_when_the_table_has_full_paths(self):
+        self.modules([("Src", "`src/vk/rt/`"), ("Inc", "`include/vk/rt/`"), ("VK", "`vk/`")])
+        self.assertEqual(self.topics("vk/rt"), ["Src", "Inc"])
+        self.assertEqual(self.topics("vk/b.*"), ["VK"])
+        self.assertEqual(self.topics("vk/new.cpp"), ["VK"])
+        self.assertEqual(self.topics("gone/new.cpp"), [])
+
+    def test_a_module_that_is_nowhere_is_a_problem(self):
+        for gone in ("vk/gone/", "nope", "src/rt/vk/", "(root)"):
+            code, out = self.modules([("G", f"`{gone}`")])
+            self.assertEqual(code, 1, gone)
+            self.assertIn(f"{gone}  matches no file", out)
+
+    def test_where_by_topic_and_not_found(self):
+        code, out = self.run_tool("where", "ray TRACING", "shaders/sky.frag", "shaders/", "Clouds")
         self.assertEqual(code, 1)
         self.assertIn("ray TRACING\n  topic: Ray tracing\n  read:  docs/rt.md", out)
         self.assertIn("shaders/sky.frag\n  not in the map. Overview: docs/overview.md\n  topics: Ray tracing, Denoiser", out)
         self.assertIn("shaders/\n  not in the map. Overview: docs/overview.md\n  topics inside it: Ray tracing\n", out)
         self.assertIn("Clouds\n  not in the map", out)
 
-    def test_find_and_check_change_nothing(self):
+    def test_where_and_check_change_nothing(self):
         before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
         self.run_tool("check")
-        self.run_tool("find", "src/rt/a.cpp")
+        self.run_tool("where", "src/rt/a.cpp")
         self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
 
 

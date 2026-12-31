@@ -1,10 +1,10 @@
 """Check and tidy a git repository's .md files.
 
     python doc_sort.py check [--repo DIR] [--config FILE]
-    python doc_sort.py find PATH_OR_TOPIC ... [--repo DIR] [--config FILE]
+    python doc_sort.py where PATH_OR_TOPIC ... [--repo DIR] [--config FILE]
     python doc_sort.py tidy --plan FILE [--pick all|1,3-5] [--except 2] [--edits] [--apply]
 
-check and find read only. tidy shows what a plan would do; only --apply changes files,
+check and where read only. tidy shows what a plan would do; only --apply changes files,
 and it never commits.
 Exit code: 0 fine, 1 problems listed or not found, 2 could not run.
 """
@@ -28,12 +28,12 @@ def main():
     ap = argparse.ArgumentParser(prog="doc-sort", description="Check and tidy a repository's documents.")
     sub = ap.add_subparsers(dest="command", required=True)
     for name, text in (("check", "list problems; reads only"),
-                       ("find", "say what to read before changing a path, by the map; reads only"),
+                       ("where", "say what to read before changing a path, by the map; reads only"),
                        ("tidy", "show what a plan would move; changes files only with --apply")):
         p = sub.add_parser(name, help=text, description=text)
         p.add_argument("--repo", default=".", help="a folder in the repository (default: here)")
         p.add_argument("--config", help=f"settings file (default: {checking.SETTINGS} at the repository's top)")
-        if name == "find":
+        if name == "where":
             p.add_argument("what", nargs="+", help="a path from the repository's top, or a topic")
     p.add_argument("--plan", required=True, help="the plan, a TOML file (see the skill)")
     p.add_argument("--pick", help="numbers of the moves to take: all, or like 1,3-5")
@@ -48,8 +48,8 @@ def main():
         if args.command == "check":
             the_map = mapping.Map(repo, conf) if conf.get("map") else None
             return 1 if checking.check(repo, conf, os.path.basename(path), the_map) else 0
-        if args.command == "find":
-            return 1 if mapping.find(repo, conf, args.what) else 0
+        if args.command == "where":
+            return 1 if mapping.where(repo, conf, args.what) else 0
         return 1 if tidying.tidy(repo, conf, path, args) else 0
     except BrokenPipeError:   # the reader (`| head`) stopped early
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())

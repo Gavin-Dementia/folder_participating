@@ -3,7 +3,7 @@
     | Topic | Before changing | Details |
     |---|---|---|
     | Shadows | `src/shadow/`, `shaders/shadow_*` | [shadows.md](shadows.md) |
-    | Camera | `src/camera.cpp` | [Camera](#camera) |
+    | Camera | `core/Camera.*` | [Camera](#camera) |
 
 `map` in the settings names the document. Reads only.
 """
@@ -15,6 +15,8 @@ import re
 import checking
 from checking import Stop, kind, parents
 
+# taken out of a path to get its module, when at the top (the rule of code_tograph)
+SOURCE_ROOTS = ("src", "source", "sources", "include", "includes", "inc", "lib", "libs")
 COLUMNS = ("topic", "before changing", "details")
 Row = collections.namedtuple("Row", "line topic paths details")
 
@@ -55,11 +57,28 @@ def rows(text, own_url=None):
     return out
 
 
-def pattern(path):
-    """A regular expression for a file, a folder or a name with `*` (not past a /)."""
-    p = posixpath.normpath(path.replace("\\", "/"))
-    body = "".join("[^/]*" if c == "*" else re.escape(c) for c in p)
-    return re.compile(rf"{body}(?:/.*)?" if p != "." else ".*", re.I)
+class Place:
+    """A file, a folder, a name with `*` (not past a /), or a module: a folder
+    without the source root above it, so that `vulkan/frame` is both
+    src/vulkan/frame and include/vulkan/frame."""
+
+    def __init__(self, path):
+        p = posixpath.normpath(path.replace("\\", "/"))
+        first = p.split("/")[0].lower()
+        self.depth = p.count("/") + 1
+        self.spelled = len(p.replace("*", ""))
+        roots = "|".join(SOURCE_ROOTS)
+        root = "" if first in SOURCE_ROOTS or first == "*" else rf"(?P<root>(?:{roots})/)?"
+        body = "".join("[^/]*" if c == "*" else re.escape(c) for c in p)
+        self.rule = re.compile(rf"{root}{body}(?:/.*)?" if p != "." else ".*", re.I)
+        if p == ".":
+            self.depth = 0
+
+    def closeness(self, path):
+        """None if the path is not in this place. Deeper is closer, then the one that
+        spells out more."""
+        m = self.rule.fullmatch(path)
+        return m and (self.depth + bool(m.groupdict().get("root")), self.spelled)
 
 
 class Map:
@@ -107,8 +126,8 @@ class Map:
     def known(self, path):
         if self.allowed(path) or self.repo.in_submodule(posixpath.normpath(path)):
             return True
-        rule = pattern(path)
-        return any(rule.fullmatch(f) for f in self.repo.files)
+        place = Place(path)
+        return any(place.closeness(f) for f in self.repo.files)
 
     def unreadable(self, ref):
         state, path = self.repo.resolve(self.doc, ref)
@@ -161,36 +180,43 @@ class Map:
             return len(self.repo.by_name[path]) == 1
         return f"/{self.doc}".endswith(f"/{path}")
 
-    # --- find ---
+    # --- where ---
 
-    def find(self, query):
+    def where(self, query):
         """(rows to read, wider rows left out)"""
         same = [r for r in self.rows if r.topic.casefold() == plain(query).casefold()]
         if same:
             return same, []
+        near, wide = set(), set()       # lines of rows
+        for path in self.paths(query):
+            score = {}                  # {row's line: how close its closest place is}
+            for r in self.rows:
+                close = [c for p in r.paths if (c := Place(p).closeness(path))]
+                if close:
+                    score[r.line] = max(close)
+            best = max(score.values(), default=None)
+            near |= {n for n in score if score[n] == best}
+            wide |= {n for n in score if score[n] != best}
+        return [r for r in self.rows if r.line in near], [r for r in self.rows if r.line in wide - near]
+
+    def paths(self, query):
+        """What the query can mean: a path, a file's name alone, or a module."""
         path = self.from_top(query)
         named = self.repo.by_name.get(path, []) if "/" not in path else []
         if len(named) == 1:
-            path = named[0]
-        score = {}      # {row's line: how close its closest path is}
-        for r in self.rows:
-            for p in r.paths:
-                if pattern(p).fullmatch(path):
-                    score[r.line] = max(score.get(r.line, (0, 0)), self.closeness(p))
-        best = max(score.values(), default=None)
-        hits = [r for r in self.rows if r.line in score]
-        return [r for r in hits if score[r.line] == best], [r for r in hits if score[r.line] != best]
+            return named
+        if self.repo.exists(path):
+            return [path]
+        place = Place(path)
+        tops = sorted({f.split("/")[0] for f in self.repo.files
+                       if place.closeness(f) and f.split("/")[0].lower() in SOURCE_ROOTS})
+        return [f"{top}/{path}" for top in tops if not path.startswith(top + "/")] or [path]
 
     def inside(self, query):
-        """Topics with a path in the folder asked for."""
-        folder = self.from_top(query).casefold() + "/"
-        return [r for r in self.rows if any(p.replace("\\", "/").casefold().startswith(folder) for p in r.paths)]
-
-    @staticmethod
-    def closeness(path):
-        p = posixpath.normpath(path.replace("\\", "/"))
-        # the deeper one, then the one that spells out more
-        return (p.count("/") + 1, len(p.replace("*", ""))) if p != "." else (0, 0)
+        """Topics with a file in the folder asked for."""
+        folders = tuple(p.casefold() + "/" for p in self.paths(query))
+        files = [f for f in self.repo.files if f.casefold().startswith(folders)]
+        return [r for r in self.rows if any(Place(p).closeness(f) for p in r.paths for f in files)]
 
     def from_top(self, query):
         if os.path.isabs(query):
@@ -217,7 +243,7 @@ class Map:
         return f"{path}  {len(text.splitlines())} lines"
 
 
-def find(repo, conf, queries):
+def where(repo, conf, queries):
     if not conf.get("map"):
         raise Stop(f"no map is set: 'map' in {checking.SETTINGS} names the document that holds it")
     m = Map(repo, conf)
@@ -226,7 +252,7 @@ def find(repo, conf, queries):
     lost = False
     for i, q in enumerate(queries):
         print(("\n" if i else "") + q)
-        found, wider = m.find(q)
+        found, wider = m.where(q)
         for r in found:
             print(f"  topic: {r.topic}")
             for ref in r.details:

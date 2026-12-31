@@ -1,6 +1,6 @@
 ---
 name: doc-sort
-description: "Checks a git repository's .md files, sorted by kind (rules, current, decisions, todo, reference). Use for /doc-sort and when the user asks to check or audit a repository's documents: references to files or sections that no longer exist, documents that are too long, documents CLAUDE.md / README.md do not lead to, documents without a kind, moving documents to the folder of their kind with every reference corrected, starting the documents of a new repository (init), what to read before changing a file (find, by a map in the overview), splitting a long overview by when it is read (layers), or setting up .doc-sort.toml. Not for writing documents or for checking code."
+description: "Checks a git repository's .md files, sorted by kind (rules, current, decisions, todo, reference). Use for /doc-sort and when the user asks to check or audit a repository's documents: references to files or sections that no longer exist, documents that are too long, documents CLAUDE.md / README.md do not lead to, documents without a kind, moving documents to the folder of their kind with every reference corrected, starting the documents of a new repository (init), what to read before changing a file (where, by a map in the overview), splitting a long overview by when it is read (layers), or setting up .doc-sort.toml. Not for writing documents or for checking code."
 ---
 
 # doc-sort
@@ -10,7 +10,7 @@ description: "Checks a git repository's .md files, sorted by kind (rules, curren
 | `/doc-sort check`, `/doc-sort`, `/doc-sort 查` | Run the check, report the result |
 | `/doc-sort tidy`, `/doc-sort 整理`, "sort these documents" | See Tidy |
 | `/doc-sort init`, "start the documents for this new project" | See Init |
-| `/doc-sort find X`, "what do I read before changing X" | See Find |
+| `/doc-sort where X`, "what do I read before changing X" | See Where |
 | `/doc-sort layers`, `/doc-sort 分層`, "split this overview", "make a map" | Read [layers.md](layers.md) and follow it |
 | "set up doc-sort here" | See Settings |
 
@@ -35,15 +35,16 @@ references it skipped. Do not fix anything unless the user asks. A hit can be a
 false one, such as a name used as an example: read the line before calling it
 broken. For names that are rightly absent, suggest `allow_missing`.
 
-## Find
+## Where
 
 Where the settings name a map (a table: topic, paths, what to read):
 
 ```
-python "${CLAUDE_PLUGIN_ROOT}/skills/doc-sort/scripts/doc_sort.py" find src/shadow/map.cpp
+python "${CLAUDE_PLUGIN_ROOT}/skills/doc-sort/scripts/doc_sort.py" where src/shadow/map.cpp
 ```
 
-It takes paths from the repository's top or topics, several at once, and prints
+It takes paths from the repository's top, modules (`vulkan/frame`) or topics,
+several at once, and prints
 the file and lines to read. Read those and stop there. If the path is not in the
 map it says so: go to the overview it names, do not guess a topic. Exit code 1:
 something was not found; 2: no map is set, or it cannot be read.

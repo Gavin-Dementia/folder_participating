@@ -22,8 +22,9 @@ project is, lists the files it would create (`CLAUDE.md`, an index, a setup guid
 todo list and the settings) and writes them after you agree. Files that exist are
 left as they are.
 
-`/doc-sort find src/shadow/map.cpp` says what to read before changing that file, from
-a table in your overview document (topic, paths, details). It only reads.
+`/doc-sort where src/shadow/map.cpp` says what to read before changing that file, from
+a table in your overview document (topic, paths, details). The table can name a module:
+`vulkan/frame` stands for that folder under both `src/` and `include/`. It only reads.
 
 `/doc-sort layers` helps to make that table and to split an overview that has grown
 long: what is read every time, what before a change of that sort, and what only for
@@ -62,6 +63,7 @@ in [`examples/`](examples/).
   split over two lines, are listed for you to look at.
 - With a map set, `check` also looks at names quoted right beside the overview's name, such as
   `"Shadows" in overview.md`, in every text file. Other wordings, and quotes split over two lines, are missed.
+- Only a source folder at the repository's top is left out of a module's name, not one further down.
 - Section numbers (`§3`) are checked only in files with numbered headings.
 
 ## Working on it

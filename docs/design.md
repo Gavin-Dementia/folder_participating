@@ -70,7 +70,11 @@ section) is drafted by Claude during `tidy` and agreed to separately.
   it too, and it stays next to the text it leads to. `map` in the settings names the
   document. Without it nothing is checked and the output is as before.
 - **One step only.** A map that leads to another map brings back the long search.
-- **`find` does not guess.** It names the closest rows, or says that there is none.
+- **`where` does not guess.** It names the closest rows, or says that there is none. It is
+  not called `find`, because code_tograph has a `find` for functions and both are
+  used in one repository. The exit codes mean the same in both.
+- **Modules as in code_tograph:** a source root at the top is left out, so that a row covers a
+  class's header and source. Only the rule is borrowed: code_tograph need not be there.
 - **Quoted names are checked only right beside the overview's name.** Missing some is
   better than false alarms in source files.
 - **`layers.md` is read only when needed**, as it recommends itself.
