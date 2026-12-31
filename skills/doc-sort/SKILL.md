@@ -108,6 +108,9 @@ list in step 3.
    would say, and those that exist already: "exists, skipped". Ask whether to
    create them. Steps 2 and 3 can share a message when little is unknown.
 
+   Answers to the questions are not a yes to the list. If the reply only answers,
+   create nothing: show the list again with the answers worked in, and ask.
+
    | File | Kind | Holds |
    |---|---|---|
    | `CLAUDE.md` | rules | what the project is in a line or two, a pointer to `docs/README.md`, the rules the user gave |
@@ -118,7 +121,7 @@ list in step 3.
 
    Leave out a file with nothing to say yet, and say why. Add no empty folders and
    no other documents: when there are more, Tidy sorts them.
-4. After the user agrees, write them. In English unless the user wants otherwise,
+4. Only after the user has said to create them, write them. In English unless the user wants otherwise,
    short, and only from the user's answers and what the repository shows. No
    made-up commands, versions or plans, no empty headings, no placeholders.
    Never overwrite or edit a file that exists. If neither the existing CLAUDE.md
