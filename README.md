@@ -15,6 +15,7 @@ list. After you say which numbers, it moves those files and corrects the
 references to them, in source comments too. It does not commit, refuses to start
 while there are uncommitted changes, checks again afterwards and prints the
 command that undoes everything. Files that hold two kinds are listed, not split.
+A folder that holds one kind and stays takes one line in the plan and the list.
 
 `/doc-sort init` starts the documents of a new repository. It asks what the
 project is, lists the files it would create (`CLAUDE.md`, an index, a setup guide, a

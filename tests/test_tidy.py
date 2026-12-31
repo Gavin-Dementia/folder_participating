@@ -204,6 +204,76 @@ class Tidy(unittest.TestCase):
         self.assertIn("decisions: Fixed  (lines 5-6)", out)
         self.assertIn("no heading 'Nope'", self.tidy(plan % "Nope")[1])
 
+    def folder(self, path, more='kind = "decisions"'):
+        return f'[[file]]\npath = "{path}"\n{more}\n'
+
+    def test_folder_entry_closest_wins(self):
+        self.commit({"README.md": "", "docs/a.md": "docs/z.md", "docs/b.md": "# B\n## X\n## Y\n", "docs/n.txt": "",
+                     "docs/in/c.md": "docs/z.md", "docs/in/d.md": "docs/z.md", "docs/set.md": "docs/z.md",
+                     "docs/skip/e.md": "", "docs/\u76ee.md": "", "docs/z.md": "",
+                     ".doc-sort.toml": 'todo = ["docs/set.md"]\nreference = ["docs/"]\nignore = ["docs/skip/"]\n'})
+        single = self.folder("docs/in/d.md", 'kind = "current"')
+        mixed = self.folder("docs/b.md", 'mixed = { todo = ["X"], decisions = ["Y"] }')
+        move = self.folder("docs/z.md", 'kind = "current"\nto = "arch/z.md"')
+        parts = [self.folder("docs/"), self.folder("docs/in/", 'kind = "todo"'), single, mixed, move]
+        for plan in ("".join(parts), "".join(reversed(parts))):       # the order does not matter
+            code, out = self.tidy(plan, "--edits")
+            self.assertEqual(code, 0, out)
+            self.assertIn("Stay (4)\n", out)
+            self.assertIn("  docs/  decisions  (1 file, 5 others have a closer entry)\n", out)
+            self.assertIn("  docs/in/  todo  (1 file, 1 other has a closer entry)\n", out)
+            self.assertIn("  docs/in/d.md  current\n", out)
+            self.assertIn("  docs/b.md  mixed\n", out)
+            self.assertIn("Neither in the plan nor in the settings (1)\n  README.md\n", out)
+            self.assertIn("1 old paths stay as they are in decisions", out)      # docs/a.md only
+            self.assertEqual(out.count("docs/z.md  ->  arch/z.md"), 3, out)       # c, d and set
+
+    def test_folder_entry_equals_its_files_written_out(self):
+        self.commit({"README.md": "[a](docs/h/a.md)", **{f"docs/h/{n}.md": "docs/x.md [x](../x.md)" for n in "abc"},
+                     "docs/x.md": ""})
+        move = self.folder("docs/x.md", 'kind = "current"\nto = "arch/x.md"')
+        one = self.folder("docs/h/") + move
+        each = "".join(self.folder(f"docs/h/{n}.md") for n in "abc") + move
+        previews, results = [], []
+        for plan in (one, each):
+            before = self.snapshot()
+            code, out = self.tidy(plan, "--edits")
+            self.assertEqual(code, 0, out)
+            self.assertIn("Stay (3)", out)
+            previews.append([line for line in out.splitlines() if "docs/h/" not in line or "->" in line])
+            code, out = self.tidy(plan, "--pick", "all", "--apply")
+            self.assertEqual(code, 0, out)
+            results.append(self.snapshot())
+            self.git("restore", "--source=HEAD", "--staged", "--worktree", ".")
+            self.assertEqual(self.snapshot(), before)
+        self.assertEqual(previews[0], previews[1])
+        self.assertEqual(results[0], results[1])
+
+    def test_folder_entry_that_is_refused(self):
+        self.commit({"README.md": "", "docs/a.md": "", "src/x.c": "", "books/b.md": "",
+                     ".doc-sort.toml": 'ignore = ["books/"]\n'})
+        for plan, why in [
+                (self.folder("docs/", 'kind = "todo"\nto = "x/"'), "docs/: a folder entry takes only a kind"),
+                (self.folder("docs/", 'mixed = { todo = ["A"], rules = ["B"] }'), "takes only a kind"),
+                (self.folder("docs/", ""), "takes only a kind"),
+                (self.folder("docs/", 'kind = "misc"'), "unknown kind 'misc'"),
+                (self.folder("gone/"), "'gone/' is not a folder of this repository"),
+                (self.folder("../"), "is not a folder of this repository"),
+                (self.folder("src/"), "'src/' holds no .md file to check"),
+                (self.folder("books/"), "'books/' holds no .md file to check"),
+                (self.folder("docs"), "a folder ends in /"),
+                (self.folder("docs/") * 2, "listed twice"),
+                (self.folder("docs/") + self.folder("docs//"), "listed twice")]:
+            code, out = self.tidy(plan)
+            self.assertEqual(code, 2, (plan, out))
+            self.assertIn(why, out)
+
+    def test_whole_repository_as_a_folder(self):
+        self.commit({"README.md": "", "docs/a.md": ""})
+        code, out = self.tidy(self.folder("./"))
+        self.assertEqual(code, 0, out)
+        self.assertIn("  ./  decisions  (2 files)", out)
+
     def test_new_problem_is_reported_after_the_move(self):
         self.commit({"README.md": "`docs/`", "docs/README.md": "[a](sub/)", "docs/sub/README.md": "", "docs/x/b.md": "",
                      "docs/c.md": "[folder](x/)"})

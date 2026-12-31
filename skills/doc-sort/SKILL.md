@@ -38,13 +38,19 @@ broken. For names that are rightly absent, suggest `allow_missing`.
 You judge what each document is; the script moves files and corrects references.
 Move nothing by hand.
 
-1. Run the check. Read every document it does not already know the kind of.
-2. Write a plan outside the repository (a temporary folder), one entry per document.
+1. Run the check. Look at the folders first: an index, the headings and the first
+   lines often show that a folder holds one kind. Read whole the documents that
+   could be an exception, hold two kinds or move.
+2. Write a plan outside the repository (a temporary folder).
    Use the Write tool: the plan must be UTF-8, and on Windows the output of
    `print` sent to a file with `>` is not. If a script has to make it, open the
    file with `open(path, "w", encoding="utf-8")`.
 
    ```toml
+   [[file]]
+   path = "docs/history/"               # a folder: every .md in it is this kind and stays
+   kind = "decisions"
+
    [[file]]
    path = "docs/why-dag.md"
    kind = "decisions"
@@ -54,6 +60,11 @@ Move nothing by hand.
    path  = "docs/bugs.md"               # holds two kinds: name the headings
    mixed = { todo = ["Open"], decisions = ["Fixed"] }
    ```
+
+   One entry for a folder of one kind; entries for single files only where they
+   differ, move or are mixed. A folder entry takes `path`, ending in `/`, and `kind`,
+   nothing else. The closest entry wins, those in `.doc-sort.toml` included, and
+   what has the right kind there can be left out of the plan.
 
    Where to: the folder the repository already uses for that kind. If there is
    none, and three files or more are of that kind, a new one: `docs/guides`
@@ -68,7 +79,8 @@ Move nothing by hand.
 
    `--edits` also prints every reference that would change.
 4. Show the user the numbered list, the mixed files and the references to look at
-   by hand. Ask which numbers to move.
+   by hand. Say which documents you judged by headings or an index without
+   reading them. Ask which numbers to move.
 5. Only with their answer, the same command with `--pick all`, `--pick 1,3-5` or
    `--except 2`, and `--apply`. It refuses while there are uncommitted changes.
 6. Report the new problems it lists, and the command it prints to go back. Go

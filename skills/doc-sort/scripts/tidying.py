@@ -18,19 +18,29 @@ FIXED = re.compile(r"(README|CLAUDE|AGENTS|GEMINI|CONTRIBUTING|LICEN[SC]E|COPYIN
 FIXED_FOLDERS = (".github", ".claude", ".claude-plugin")
 
 Entry = collections.namedtuple("Entry", "path kind to mixed")
+Folder = collections.namedtuple("Folder", "path kind files others")
 Edit = collections.namedtuple("Edit", "line start end new target")
 
 
 # --- the plan ---------------------------------------------------------------
 
 def load_plan(path, repo, conf):
+    """(entries for one file, entries for a folder)"""
     data = checking.load_toml(path)
     files = data.get("file")
     if set(data) != {"file"} or not isinstance(files, list) or not all(isinstance(f, dict) for f in files):
         raise Stop(f"{path}: expected only [[file]] entries")
-    entries = []
+    entries, folders = [], {}
     for f in files:
         name = f.get("path")
+        if isinstance(name, str) and name.endswith("/"):
+            place = posixpath.normpath(name)
+            if place in folders:
+                raise Stop(f"{path}: '{name}' is listed twice")
+            folders[place] = check_folder(name, f, repo)
+            continue
+        if isinstance(name, str) and repo.isdir(name):
+            raise Stop(f"{path}: '{name}' is a folder, and a folder ends in /")
         if not isinstance(name, str) or name not in repo.files or not name.lower().endswith(".md"):
             raise Stop(f"{path}: '{name}' is not an .md file of this repository")
         if set(f) - {"path", "kind", "to", "mixed"}:
@@ -46,7 +56,45 @@ def load_plan(path, repo, conf):
     if len({e.path for e in entries}) < len(entries):
         raise Stop(f"{path}: a file is listed twice")
     check_moves([e for e in entries if e.to is not None], repo, conf)
-    return entries
+    return entries, spread(folders, entries, repo, conf.get("kind_of", {}))
+
+
+def check_folder(name, f, repo):
+    place = posixpath.normpath(name)
+    if place.startswith(("/", "..")) or not repo.isdir(place):
+        raise Stop(f"'{name}' is not a folder of this repository")
+    if set(f) != {"path", "kind"}:
+        raise Stop(f"{name}: a folder entry takes only a kind. "
+                   "List files that move or are mixed one by one")
+    if f["kind"] not in KINDS:
+        raise Stop(f"{name}: unknown kind '{f['kind']}' (known: {', '.join(KINDS)})")
+    return f["kind"]
+
+
+def spread(folders, entries, repo, kind_of):
+    """Which files each folder entry speaks for. The closest entry wins, be it in
+    the plan or in the settings; at the same place the plan does."""
+    single = {e.path for e in entries}
+    closest = {**kind_of, **folders}
+    files, others = collections.defaultdict(list), collections.Counter()
+    for f in repo.files:
+        if not f.lower().endswith(".md") or not f.isascii() or kind(f, kind_of) == "ignore":
+            continue
+        above = [p for p in parents(f) if p in closest]
+        speaks = above[0] if above and f not in single else None
+        for p in above:
+            if p in folders:
+                if p == speaks:
+                    files[p].append(f)
+                else:
+                    others[p] += 1
+    out = []
+    for p, k in folders.items():
+        name = "./" if p == "." else p + "/"
+        if not files[p] and not others[p]:
+            raise Stop(f"'{name}' holds no .md file to check")
+        out.append(Folder(name, k, files[p], others[p]))
+    return out
 
 
 def check_mixed(name, mixed, repo):
@@ -275,8 +323,14 @@ def rewrite(text, edits):
 
 # --- the command ------------------------------------------------------------
 
+def folder_line(d):
+    n = len(d.files)
+    more = f", {d.others} other{'s have' if d.others > 1 else ' has'} a closer entry" if d.others else ""
+    return f"{d.path}  {d.kind}  ({n} file{'s' * (n != 1)}{more})"
+
+
 def tidy(repo, conf, conf_path, args):
-    entries = load_plan(args.plan, repo, conf)
+    entries, folders = load_plan(args.plan, repo, conf)
     listed = [e for e in entries if e.to is not None]
     if args.apply and not (args.pick or args.leave):
         raise Stop("--apply needs --pick or --except: say which moves were agreed to")
@@ -284,7 +338,8 @@ def tidy(repo, conf, conf_path, args):
         raise Stop("the plan has no moves")
     chosen = pick(len(listed), args.pick, args.leave)
     moves = {e.path: e.to for i, e in enumerate(listed, 1) if i in chosen}
-    kinds = {e.path: e.kind for e in entries if e.kind}
+    kinds = {f: d.kind for d in folders for f in d.files}
+    kinds.update((e.path, e.kind) for e in entries if e.kind)
     if args.apply:
         if git(repo.root, "status", "--porcelain", "--ignore-submodules=all").strip():
             raise Stop("there are changes that are not committed. Commit or stash them first, "
@@ -296,7 +351,9 @@ def tidy(repo, conf, conf_path, args):
     block("Move", [f"{i}. {e.path}  {e.kind or 'mixed'}  ->  {e.to}  "
                    + (f"{count[e.path]} reference{'s' * (count[e.path] != 1)} to it" if i in chosen else "not picked")
                    for i, e in enumerate(listed, 1)])
-    block("Stay", [f"{e.path}  {e.kind or 'mixed'}" for e in entries if e.to is None])
+    stay = [e for e in entries if e.to is None]
+    block("Stay", [folder_line(d) for d in folders] + [f"{e.path}  {e.kind or 'mixed'}" for e in stay],
+          count=len(stay) + sum(len(d.files) for d in folders))
     if any(e.mixed for e in entries):
         print("\nMixed, worth splitting by hand")
         for e in (e for e in entries if e.mixed):
@@ -305,7 +362,7 @@ def tidy(repo, conf, conf_path, args):
             for k, names in e.mixed.items():
                 for n in names:
                     print(f"    {k}: {n}  (lines {sections[n][0]}-{sections[n][3]})")
-    planned = {e.path for e in entries}
+    planned = {e.path for e in entries}.union(*(d.files for d in folders))
     absent = [f for f in repo.files if f.lower().endswith(".md") and f not in planned
               and not kind(f, conf.get("kind_of", {}))]
     block("Neither in the plan nor in the settings", [f for f in absent if f.isascii()],

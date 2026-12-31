@@ -370,8 +370,8 @@ def where(doc, line, text):
     return f"{doc}:{line}  {text}" if line else f"{doc}  {text}"
 
 
-def block(title, items, notes=()):
-    print(f"\n{title} ({len(items)})")
+def block(title, items, notes=(), count=None):
+    print(f"\n{title} ({len(items) if count is None else count})")
     for i in items:
         print(f"  {i}")
     for n in notes:

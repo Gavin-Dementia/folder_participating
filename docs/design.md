@@ -48,6 +48,10 @@ section) is drafted by Claude during `tidy` and agreed to separately.
 - **Judgement and mechanics are apart.** Claude reads the documents and writes a
   plan (kind, new place, headings of mixed files). The script checks the plan,
   moves and edits. The plan stays outside the repository.
+- **One plan entry can cover a folder**, so that a repository in good order needs a
+  few lines, not one per document. The closest entry wins, as in the settings. It
+  only gives a kind: moves and mixed files are listed one by one, because moving
+  a whole folder on one line is easy to agree to by mistake.
 - **Preview first.** `--apply` also needs the agreed numbers.
 - **All or nothing to undo.** It starts only from a clean working tree, so one
   `git restore` brings everything back. It never commits.
