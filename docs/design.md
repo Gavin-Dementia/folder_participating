@@ -34,6 +34,15 @@ not by the steps of a job.
 section references that are already written. A table in `CLAUDE.md` (task, file,
 section) is drafted by Claude during `tidy` and agreed to separately.
 
+## Init
+
+- **Instructions only, no script.** What to write is judgement; the check then
+  confirms that the result has no problems.
+- **Few files, no empty folders.** Folders come from `tidy`, once there are
+  enough documents of a kind.
+- **Existing files are never touched.** A missing link to the new index is
+  proposed separately.
+
 ## Tidy
 
 - **Judgement and mechanics are apart.** Claude reads the documents and writes a

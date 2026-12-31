@@ -1,6 +1,6 @@
 ---
 name: doc-sort
-description: "Checks a git repository's .md files, sorted by kind (rules, current, decisions, todo, reference). Use for /doc-sort and when the user asks to check or audit a repository's documents: references to files or sections that no longer exist, documents that are too long, documents CLAUDE.md / README.md do not lead to, documents without a kind, moving documents to the folder of their kind with every reference corrected, or setting up .doc-sort.toml. Not for writing documents or for checking code."
+description: "Checks a git repository's .md files, sorted by kind (rules, current, decisions, todo, reference). Use for /doc-sort and when the user asks to check or audit a repository's documents: references to files or sections that no longer exist, documents that are too long, documents CLAUDE.md / README.md do not lead to, documents without a kind, moving documents to the folder of their kind with every reference corrected, starting the documents of a new repository (init), or setting up .doc-sort.toml. Not for writing documents or for checking code."
 ---
 
 # doc-sort
@@ -9,6 +9,7 @@ description: "Checks a git repository's .md files, sorted by kind (rules, curren
 |---|---|
 | `/doc-sort check`, `/doc-sort`, `/doc-sort 查` | Run the check, report the result |
 | `/doc-sort tidy`, `/doc-sort 整理`, "sort these documents" | See Tidy |
+| `/doc-sort init`, "start the documents for this new project" | See Init |
 | "set up doc-sort here" | See Settings |
 
 ## Check
@@ -88,6 +89,43 @@ Take the rows from what the documents say; do not invent tasks. Keep it to the t
 or so tasks that come up most: CLAUDE.md is read every time. If it already has a
 list such as "Read first", propose the table in its place, not beside it. Linked sections
 are covered by the check, so run it after adding the table.
+
+## Init
+
+For a new repository, or one with hardly any documents. It writes the first few,
+so that later ones have a place. Create nothing before the user has agreed to the
+list in step 3.
+
+1. Look at what is there: files, README, build files, `git log`. If this is not a
+   git repository, say so and stop. If there are already four or more documents
+   besides README, CLAUDE and the like, say that Check and "set up doc-sort here"
+   fit better, and stop there unless the user still wants this.
+2. Ask, in one message, what the repository does not show and the user has not
+   said: what the project is for, how it is set up and run, what comes first, and
+   any rule for working on it. Skip what you already know. An answer may be
+   "not decided yet".
+3. List the files you would create, each with its kind and one line on what it
+   would say, and those that exist already: "exists, skipped". Ask whether to
+   create them. Steps 2 and 3 can share a message when little is unknown.
+
+   | File | Kind | Holds |
+   |---|---|---|
+   | `CLAUDE.md` | rules | what the project is in a line or two, a pointer to `docs/README.md`, the rules the user gave |
+   | `docs/README.md` | current | the index: each document, linked, with one line on what it holds |
+   | `docs/setup.md` | current | requirements, how to install and run; submodules, if there are any |
+   | `docs/todo.md` | todo | what is not done yet, first things first |
+   | `.doc-sort.toml` | | the kinds of the files above and of any document already there |
+
+   Leave out a file with nothing to say yet, and say why. Add no empty folders and
+   no other documents: when there are more, Tidy sorts them.
+4. After the user agrees, write them. In English unless the user wants otherwise,
+   short, and only from the user's answers and what the repository shows. No
+   made-up commands, versions or plans, no empty headings, no placeholders.
+   Never overwrite or edit a file that exists. If neither the existing CLAUDE.md
+   nor README.md leads to `docs/README.md`, show the line that would and ask about
+   it separately.
+5. Run the check. Fix what it finds in the files you wrote, and report the rest.
+   Do not commit unless asked.
 
 ## Settings
 

@@ -1,7 +1,7 @@
 {
   "name": "doc-sort",
-  "version": "0.2.1",
-  "description": "Checks a repository's .md files, sorted by kind (rules, current, decisions, todo, reference): references to missing files or sections, files that are too long, files outside the index, files without a kind. Moves documents to the folder of their kind and corrects the references, after you agree.",
+  "version": "0.3.0",
+  "description": "Starts, checks and sorts a repository's .md files by kind (rules, current, decisions, todo, reference): references to missing files or sections, files that are too long, files outside the index, files without a kind. Moves documents to the folder of their kind and corrects the references, after you agree.",
   "author": { "name": "GavinTu" },
   "homepage": "https://github.com/Gavin-Dementia/folder_participating",
   "repository": "https://github.com/Gavin-Dementia/folder_participating",

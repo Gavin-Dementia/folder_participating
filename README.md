@@ -16,6 +16,11 @@ references to them, in source comments too. It does not commit, refuses to start
 while there are uncommitted changes, checks again afterwards and prints the
 command that undoes everything. Files that hold two kinds are listed, not split.
 
+`/doc-sort init` starts the documents of a new repository. It asks what the
+project is, lists the files it would create (`CLAUDE.md`, an index, a setup guide, a
+todo list and the settings) and writes them after you agree. Files that exist are
+left as they are.
+
 ## Install
 
 Needs git and Python 3.11 or newer.

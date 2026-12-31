@@ -3,4 +3,5 @@ current   = ["README.md"]
 decisions = ["docs/design.md"]
 
 # named as they appear in other repositories
-allow_missing = ["CLAUDE.md", "docs/guides", "docs/architecture", "docs/decisions", "docs/planning", "docs/reference"]
+allow_missing = ["CLAUDE.md", "docs/guides", "docs/architecture", "docs/decisions", "docs/planning", "docs/reference",
+                 "docs/README.md", "docs/setup.md", "docs/todo.md"]
