@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Test
+        run: python -m unittest discover -v tests
+      - name: Try it on a real repository
+        run: python tests/trial.py https://github.com/Gavin-Dementia/pety docs/setup.md docs/guides/setup.md
+      - name: Check this repository's own documents
+        run: python skills/doc-sort/scripts/doc_sort.py check

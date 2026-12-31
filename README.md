@@ -50,5 +50,5 @@ in [`examples/`](examples/).
 
 ## Working on it
 
-`python -m unittest discover tests`. What it should do and why is in
+`python -m unittest discover tests`; CI also runs `tests/trial.py` on Linux and Windows. What it should do and why is in
 [`docs/design.md`](docs/design.md).
