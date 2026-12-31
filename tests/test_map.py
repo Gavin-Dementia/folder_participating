@@ -251,6 +251,32 @@ class Map(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("no map is set", out)
 
+    def test_a_file_with_many_topics_brings_a_reminder(self):
+        also = "  also:  this file holds many topics"
+        for written in ("src/main.cpp", "main.cpp"):
+            self.write({".doc-sort.toml": CONF + f'many_topics = ["{written}"]\n'})
+            code, out = self.run_tool("where", "src/main.cpp", "src\\main.cpp", "src/rt/a.cpp", "src/", "Rendering")
+            self.assertEqual(code, 0, out)
+            self.assertEqual(out.count(also), 2, out)
+            self.assertIn(also + ". Ask for the one you change by name too: Ray tracing, Denoiser, Camera\n", out)
+            self.assertEqual(self.run_tool("check")[0], 0)
+        self.modules([("A", "`src/rt/`"), ("B", "`shaders/`")])
+        self.write({".doc-sort.toml": CONF + 'many_topics = ["include/vk/b.h", "src/rt/"]\n'})
+        for query, topics in (("src/vk/b.cpp", "A, B"), ("src/rt/a.cpp", "B")):     # in no row; its pair is listed
+            self.assertIn(also + f". Ask for the one you change by name too: {topics}\n", self.run_tool("where", query)[1])
+        self.assertNotIn(also, self.run_tool("where", "src/vk/rt/a.cpp")[1])
+
+    def test_many_topics_names_files_that_exist(self):
+        for conf in (CONF, ""):
+            self.write({".doc-sort.toml": conf + 'many_topics = ["src/main.cpp", "src/gone.cpp"]\n'})
+            code, out = self.run_tool("check")
+            self.assertEqual(code, 1, out)
+            self.assertIn("Missing references (1)\n  .doc-sort.toml  src/gone.cpp\n", out)
+        self.write({".doc-sort.toml": CONF + 'many_topics = "src/main.cpp"\n'})
+        code, out = self.run_tool("check")
+        self.assertEqual(code, 2)
+        self.assertIn("many_topics must be a list of paths", out)
+
     def test_a_module_that_is_nowhere_is_a_problem(self):
         for gone in ("vk/gone/", "nope", "src/rt/vk/", "(root)"):
             code, out = self.modules([("G", f"`{gone}`")])

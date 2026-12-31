@@ -32,6 +32,11 @@ long: what is read every time, what before a change of that sort, and what only 
 one topic. It proposes first and changes what you agree to. How it decides is in
 [`layers.md`](skills/doc-sort/layers.md).
 
+`/doc-sort guide` writes into your manual how the documents are used: where to look, what to read
+before changing a file, what to update afterwards. It adds to the manual you have or proposes a
+new one, and puts a line or two in `CLAUDE.md` that lead there. You see the diff first. The
+wording is for people too, with or without the plugin. See [`guide.md`](skills/doc-sort/guide.md).
+
 ## Install
 
 Needs git and Python 3.11 or newer.

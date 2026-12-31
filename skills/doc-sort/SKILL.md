@@ -1,6 +1,6 @@
 ---
 name: doc-sort
-description: "Checks a git repository's .md files, sorted by kind (rules, current, decisions, todo, reference). Use for /doc-sort and when the user asks to check or audit a repository's documents: references to files or sections that no longer exist, documents that are too long, documents CLAUDE.md / README.md do not lead to, documents without a kind, moving documents to the folder of their kind with every reference corrected, starting the documents of a new repository (init), what to read before changing a file (where, by a map in the overview), splitting a long overview by when it is read (layers), or setting up .doc-sort.toml. Not for writing documents or for checking code."
+description: "Checks a git repository's .md files, sorted by kind (rules, current, decisions, todo, reference). Use for /doc-sort and when the user asks to check or audit a repository's documents: references to files or sections that no longer exist, documents that are too long, documents CLAUDE.md / README.md do not lead to, documents without a kind, moving documents to the folder of their kind with every reference corrected, starting the documents of a new repository (init), what to read before changing a file (where, by a map in the overview), splitting a long overview by when it is read (layers), writing into the manual and CLAUDE.md how the documents are used (guide), or setting up .doc-sort.toml. Not for writing documents or for checking code."
 ---
 
 # doc-sort
@@ -12,6 +12,7 @@ description: "Checks a git repository's .md files, sorted by kind (rules, curren
 | `/doc-sort init`, "start the documents for this new project" | See Init |
 | `/doc-sort where X`, "what do I read before changing X" | See Where |
 | `/doc-sort layers`, `/doc-sort 分層`, "split this overview", "make a map" | Read [layers.md](layers.md) and follow it |
+| `/doc-sort guide`, `/doc-sort 手冊`, "write down how to use the documents", "put in CLAUDE.md where things are" | Read [guide.md](guide.md) and follow it |
 | "set up doc-sort here" | See Settings |
 
 ## Check
@@ -49,7 +50,8 @@ python "${CLAUDE_PLUGIN_ROOT}/skills/doc-sort/scripts/doc_sort.py" where src/sha
 
 It takes paths from the repository's top, modules (`vulkan/frame`) or topics,
 several at once, and prints
-the file and lines to read. Read those and stop there. If the path is not in the
+the file and lines to read. Read those and stop there. If it adds that the file holds
+many topics, look up the topic you are changing by name as well. If the path is not in the
 map it says so: go to the overview it names, do not guess a topic. Exit code 1:
 something was not found; 2: no map is set, or it cannot be read.
 
@@ -190,6 +192,7 @@ keep          = ["docs/notes.md"]    # tidy never moves it
 allow_missing = ["build/generated/"] # fine if it does not exist
 max_lines     = 300                  # the default
 map           = "docs/architecture/overview.md"  # only if it holds a map, see layers.md
+many_topics   = ["src/renderer.cpp"] # `where` says to look up the topic by name too
 ```
 
 An entry is a file or a folder; the most specific one wins. Leave out kinds the

@@ -1,7 +1,8 @@
-rules     = ["skills/doc-sort/SKILL.md", "skills/doc-sort/layers.md"]
+rules     = ["skills/doc-sort/SKILL.md", "skills/doc-sort/layers.md",
+             "skills/doc-sort/guide.md"]
 current   = ["README.md"]
 decisions = ["docs/design.md"]
 
 # named as they appear in other repositories
 allow_missing = ["CLAUDE.md", "docs/guides", "docs/architecture", "docs/decisions", "docs/planning", "docs/reference",
-                 "docs/README.md", "docs/setup.md", "docs/todo.md"]
+                 "docs/README.md", "docs/setup.md", "docs/todo.md", "docs/documents.md", "CONTRIBUTING.md"]

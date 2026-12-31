@@ -7,6 +7,8 @@ import subprocess
 import urllib.parse
 import tomllib
 
+from places import Place
+
 KINDS = ("rules", "current", "decisions", "todo", "reference")
 ENTRY = ("CLAUDE.md", "README.md")
 SETTINGS = ".doc-sort.toml"
@@ -58,7 +60,7 @@ def load_toml(path):
 
 def load_settings(path):
     conf = load_toml(path)
-    lists = KINDS + ("ignore", "keep", "allow_missing")
+    lists = KINDS + ("ignore", "keep", "allow_missing", "many_topics")
     for key, value in conf.items():
         if key == "max_lines":
             if type(value) is not int or value < 1:
@@ -340,6 +342,9 @@ def analyse(repo, conf, conf_name):
         if k != "ignore" and entry.isascii() and not repo.exists(entry) and not repo.in_submodule(entry):
             slash = "/" if not entry.endswith(".md") else ""
             missing.append((conf_name, 0, entry + slash))
+    for entry in conf.get("many_topics", []):
+        if not any(Place(entry).closeness(f) for f in repo.files):
+            missing.append((conf_name, 0, entry))
 
     lengths = {f: len(t.splitlines()) for f, t in texts.items()}
     long = [f"{f}  {n} lines" for f, n in sorted(lengths.items(), key=lambda x: -x[1]) if n > max_lines]

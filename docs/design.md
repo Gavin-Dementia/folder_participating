@@ -81,5 +81,16 @@ section) is drafted by Claude during `tidy` and agreed to separately.
   better than false alarms in source files.
 - **`layers.md` is read only when needed**, as it recommends itself.
 
+- **Files with many topics are listed by hand** (`many_topics`). Counting commits finds
+  candidates, but whether a file mixes topics is judgement. `where` only adds a reminder.
+
+## Guide
+
+- **The manual holds the text, `CLAUDE.md` only points to it.** People and Claude read the same,
+  and what is read in every conversation stays short.
+- **No list of places in either.** The index and the map have them; a copy goes out of date.
+- **It must work without the plugin**, so each command stands beside the way to do it by hand.
+- **Instructions only, no script**, as for init: what to write is judgement.
+
 `checking.py` finds problems, `tidying.py` moves files, `mapping.py` reads the map,
-`doc_sort.py` is the command.
+`places.py` compares paths, `doc_sort.py` is the command.

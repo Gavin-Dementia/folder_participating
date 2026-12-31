@@ -14,10 +14,8 @@ import re
 
 import checking
 from checking import Stop, kind, parents
+from places import SOURCE_ROOTS, Place
 
-# taken out of a path to get its module, when at the top (the rule of code_tograph)
-SOURCE_ROOTS = ("src", "source", "sources", "include", "includes", "inc", "lib", "libs")
-PAIRED = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl")     # a header and its source
 COLUMNS = ("topic", "before changing", "details")
 SAME_TITLE = {"read before changing": "before changing"}
 Row = collections.namedtuple("Row", "line topic paths details")
@@ -58,48 +56,6 @@ def rows(text, own_url=None):
         out.append(Row(n, plain(line[slice(*topic)]), [m[1].strip() for m in checking.TICK.finditer(line[slice(*paths)])],
                        [r for r in checking.references(line, own_url) if details[0] <= r.start < details[1]]))
     return out
-
-
-class Place:
-    """A file, a folder, a name with `*` (not past a /), or a module: a folder
-    without the source root above it, so that `vulkan/frame` is both
-    src/vulkan/frame and include/vulkan/frame."""
-
-    def __init__(self, path):
-        p = posixpath.normpath(path.replace("\\", "/"))
-        first = p.split("/")[0].lower()
-        self.depth = p.count("/") + 1
-        self.spelled = len(p.replace("*", ""))
-        roots = "|".join(SOURCE_ROOTS)
-        root = "" if first in SOURCE_ROOTS or first == "*" else rf"(?P<root>(?:{roots})/)?"
-        body = "".join("[^/]*" if c == "*" else re.escape(c) for c in p)
-        self.rule = re.compile(rf"{root}{body}(?:/.*)?" if p != "." else ".*", re.I)
-        if p == ".":
-            self.depth = 0
-        self.pair = None if "*" in p else same_unit(p)
-
-    def closeness(self, path):
-        """None if the path is not in this place. Deeper is closer, then the one that
-        spells out more."""
-        m = self.rule.fullmatch(path)
-        return m and (self.depth + bool(m.groupdict().get("root")), self.spelled)
-
-    def closeness_of_pair(self, path):
-        """The same, where a header also stands for its source and the other way round.
-        The file itself is closer than its pair."""
-        close = self.closeness(path)
-        if close or not self.pair or same_unit(path) != self.pair:
-            return close
-        return path.count("/") + 1, len(posixpath.splitext(path)[0])
-
-
-def same_unit(path):
-    """include/vulkan/A.h and src/vulkan/A.cpp are both vulkan/a; None for other files."""
-    stem, ext = posixpath.splitext(path.lower())
-    if ext not in PAIRED:
-        return None
-    top, _, rest = stem.partition("/")
-    return rest if rest and top in SOURCE_ROOTS else stem
 
 
 class Map:
@@ -254,6 +210,13 @@ class Map:
         files = [f for f in self.repo.files if f.casefold().startswith(folders)]
         return [r for r in self.rows if any(Place(p).closeness_of_pair(f) for p in r.paths for f in files)]
 
+    def many(self, query):
+        """Is it a file that the settings say holds many topics?"""
+        if any(r.topic.casefold() == plain(query).casefold() for r in self.rows):
+            return False
+        listed = [Place(p) for p in self.conf.get("many_topics", [])]
+        return any(p.closeness_of_pair(path) for path in self.paths(query) for p in listed)
+
     def from_top(self, query):
         if os.path.isabs(query):
             try:
@@ -299,6 +262,9 @@ def where(repo, conf, queries):
                 print(f"  read:  {place}")
         if wider:
             print(f"  wider, not needed for this alone: {', '.join(r.topic for r in wider)}")
+        others = [r.topic for r in m.rows if r not in found]
+        if others and m.many(q):
+            print(f"  also:  this file holds many topics. Ask for the one you change by name too: {', '.join(others)}")
         if not found:
             lost = True
             inside = m.inside(q)

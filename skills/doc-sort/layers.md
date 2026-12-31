@@ -49,6 +49,12 @@ One table in the overview, with these three column titles
   to both, the section with the rules and the details file. With only the file, a
   reader who follows the table misses the rules.
 
+Some files hold a bit of every topic, and their row says too little. List them in the
+settings as `many_topics`, written like the paths in the table, and `where` adds a
+reminder to look up the topic by name. Candidates are the files that most commits
+touch: `git log -n 200 --format= --name-only | sort | uniq -c | sort -rn`. Few, or
+the reminder is no longer noticed.
+
 One table, one step: no details file has a map of its own. Six to ten rows. More
 means that the topics are too small.
 
@@ -72,11 +78,13 @@ means that the topics are too small.
      the rules that stay, one sentence on when to read the details, and the link.
    - Compare with `git show HEAD:<overview>`: every line that left the overview is
      in the new file, in the same order. Report the two line counts.
-5. Add the table, set `map` in `.doc-sort.toml`, add the new file to the index of
+5. Add the table, set `map` (and `many_topics`, if agreed) in `.doc-sort.toml`, add the new file to the index of
    documents. Point comments that name a heading which moved to the topic; ask
    first, since that edits source files.
 6. Run the check, and `where` for one path of each topic. Report problems that were
    not there in step 1. Do not commit unless asked.
+
+Then suggest `/doc-sort guide`: it writes down for everyone how the table is used.
 
 Later, to see which documents a change concerns, give `where` the files that `git diff
 --name-only` lists, or the modules in `code-tograph-query changes`.
