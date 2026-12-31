@@ -138,7 +138,22 @@ class Map:
                 why = self.unreadable(ref)
                 if why:
                     add(f"{ref.text}{f' §{ref.section}' if ref.section else ''}  {why}")
-        return out + self.wrong_names()
+        return list(dict.fromkeys(out)) + self.wrong_names()
+
+    def uncovered(self, names):
+        """What to say about files that no row covers. It looks only under the
+        top folders that the table itself speaks of, and not at documents."""
+        places = [Place(p) for r in self.rows for p in r.paths]
+        tops = {f.split("/")[0] + "/" for f in self.repo.files if "/" in f and any(p.closeness(f) for p in places)}
+        files = [f for f in self.repo.files if f.startswith(tuple(tops)) and not f.lower().endswith(".md")]
+        if not files:
+            return []
+        lost = [f for f in files if not any(p.closeness_of_pair(f) for p in places)]
+        where = ", ".join(sorted(tops))
+        if not lost:
+            return [f"every file under {where} is in a row"]
+        text = f"{len(lost)} of {len(files)} files under {where} are in no row"
+        return [text + ":" + "".join(f"\n      {f}" for f in lost) if names else text + " (check --unlisted lists them)"]
 
     def allowed(self, path):
         allow = {posixpath.normpath(p) for p in self.conf.get("allow_missing", [])}
@@ -264,10 +279,14 @@ class Map:
         return f"{path}  {len(text.splitlines())} lines"
 
 
-def where(repo, conf, queries):
+def load(repo, conf):
     if not conf.get("map"):
         raise Stop(f"no map is set: 'map' in {checking.SETTINGS} names the document that holds it")
-    m = Map(repo, conf)
+    return Map(repo, conf)
+
+
+def where(repo, conf, queries):
+    m = load(repo, conf)
     if not m.rows:
         raise Stop(m.problems()[0])
     lost = False
@@ -276,8 +295,8 @@ def where(repo, conf, queries):
         found, wider = m.where(q)
         for r in found:
             print(f"  topic: {r.topic}")
-            for ref in r.details:
-                print(f"  read:  {m.place(ref)}")
+            for place in dict.fromkeys(m.place(ref) for ref in r.details):
+                print(f"  read:  {place}")
         if wider:
             print(f"  wider, not needed for this alone: {', '.join(r.topic for r in wider)}")
         if not found:

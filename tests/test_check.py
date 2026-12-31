@@ -162,6 +162,14 @@ class Check(unittest.TestCase):
             self.assertEqual(code, 2, text)
             self.assertIn(msg, out)
 
+    def test_settings_without_kinds(self):
+        self.assertIn("\nno .doc-sort.toml: kinds are not checked\n", self.check({"README.md": ""})[1])
+        for text in ("", "max_lines = 9", 'ignore = ["x/"]'):
+            code, out = self.check({".doc-sort.toml": text, "README.md": ""})
+            self.assertEqual(code, 0, (text, out))
+            self.assertIn("\n.doc-sort.toml sets no kinds: they are not checked\n", out)
+            self.assertNotIn("No kind", out)
+
     def test_settings_that_are_not_utf8(self):
         text = '# Phase 24 \u2014 notes\ncurrent = ["README.md"]\n'
         for encoding in ("cp950", "utf-16"):

@@ -220,6 +220,37 @@ class Map(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("include/vk/rt/deep/c.h  matches no file", out)
 
+    def test_the_same_place_is_named_once(self):
+        self.table("| A | `src/rt/` | [`rt.md`](rt.md), [again](./rt.md), [2](rt.md#2-denoising) |\n"
+                   "| B | `src/camera.cpp` | [`gone.md`](gone.md) |")
+        out = self.run_tool("where", "src/rt/a.cpp")[1]
+        self.assertEqual(out.count("read:"), 2, out)
+        self.assertEqual(out.count("docs/rt.md  9 lines"), 1, out)
+        self.assertIn("lines 7-9", out)
+        self.assertEqual(self.run_tool("check")[1].count("gone.md  does not exist"), 1)
+
+    def test_files_in_no_row_are_counted_and_can_be_listed(self):
+        self.table("| A | `src/rt/` | [r](rt.md) |\n| S | `shaders/rt_*` | [r](rt.md) |")
+        self.write({"tools/x.py": "", "top.txt": "", "src/notes.md": "", "README.md": "[o](docs/overview.md) [r](docs/rt.md) "
+                    "[n](src/notes.md)"})
+        code, out = self.run_tool("check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Map (0)\n", out)
+        self.assertIn("  - 3 of 6 files under shaders/, src/ are in no row (check --unlisted lists them)\n", out)
+        self.assertNotIn("sky.frag", out)
+        code, out = self.run_tool("check", "--unlisted")
+        self.assertEqual(code, 0, out)
+        self.assertIn("  - 3 of 6 files under shaders/, src/ are in no row:\n"
+                      "      shaders/sky.frag\n      src/camera.cpp\n      src/main.cpp\n", out)
+        self.table("| A | `src/`, `shaders/` | [r](rt.md) |")
+        self.assertIn("  - every file under shaders/, src/ is in a row\n", self.run_tool("check")[1])
+
+    def test_unlisted_needs_a_map(self):
+        self.write({".doc-sort.toml": ""})
+        code, out = self.run_tool("check", "--unlisted")
+        self.assertEqual(code, 2)
+        self.assertIn("no map is set", out)
+
     def test_a_module_that_is_nowhere_is_a_problem(self):
         for gone in ("vk/gone/", "nope", "src/rt/vk/", "(root)"):
             code, out = self.modules([("G", f"`{gone}`")])

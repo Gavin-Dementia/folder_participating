@@ -350,12 +350,12 @@ def analyse(repo, conf, conf_name):
     lost = [f for f in docs if f not in reached]
 
     return Result(every, seen, docs, missing, long, lost if any(f in texts for f in ENTRY) else None,
-                  [f for f in docs if kind(f, kind_of) is None] if kind_of else [],
+                  [f for f in docs if kind(f, kind_of) is None] if any(k in KINDS for k in kind_of.values()) else [],
                   collections.Counter(kind(f, kind_of) for f in docs), max_lines,
                   in_decisions, unread_refs, unknown_sections, in_submodules)
 
 
-def check(repo, conf, conf_name, map=None):
+def check(repo, conf, conf_name, map=None, unlisted=False):
     r = analyse(repo, conf, conf_name)
     if map:     # what is wrong in its rows is listed there
         r = r._replace(missing=[m for m in r.missing if m[0] != map.doc or m[1] not in map.lines])
@@ -367,9 +367,11 @@ def check(repo, conf, conf_name, map=None):
         aside.append(f"{n} skipped: non-ASCII name{'s' * (n > 1)}")
     print(f"doc-sort check  {posixpath.basename(repo.root)}")
     print(f"read {len(r.docs)} of {len(r.every)} .md files" + (f" ({'; '.join(aside)})" if aside else ""))
-    has_kinds = bool(conf.get("kind_of"))
+    has_kinds = any(k in KINDS for k in conf.get("kind_of", {}).values())
     if has_kinds:
         print("kinds: " + ", ".join(f"{k} {r.kinds[k]}" for k in KINDS if r.kinds[k]))
+    elif "kind_of" in conf:     # the settings were read
+        print(f"{conf_name} sets no kinds: they are not checked")
     else:
         print(f"no {SETTINGS}: kinds are not checked")
 
@@ -396,7 +398,7 @@ def check(repo, conf, conf_name, map=None):
     wrong = map.problems() if map else []
     if map:
         block("Map", wrong, [f"{map.doc}: {len(map.rows)} topics, {map.names_read} quoted names of its sections "
-                             "found in other files"])
+                             "found in other files", *(map.uncovered(unlisted) if map.rows else [])])
     return bool(r.missing or r.long or r.lost or r.none or wrong)
 
 

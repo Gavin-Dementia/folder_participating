@@ -27,6 +27,10 @@ git, nothing else. `--repo DIR` checks another folder, `--config FILE` uses
 settings from elsewhere. Exit code: 0 nothing found, 1 problems listed, 2 could
 not run (the message says why).
 
+With a map set (see [layers.md](layers.md)), it also says how many files no row of the
+map covers, under the top folders the map speaks of; `--unlisted` lists them. That is
+information, not a problem: some files need no topic.
+
 Submodules are other projects: the output names them and does not check them.
 They are not problems to fix.
 
