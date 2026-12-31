@@ -1,0 +1,5 @@
+rules     = ["skills/doc-sort/SKILL.md"]
+current   = ["README.md"]
+decisions = ["docs/design.md"]
+
+allow_missing = ["CLAUDE.md"]   # named as a file in other repositories

@@ -1,0 +1,7 @@
+# Trial settings for Gavin-Dementia/vulkan-gpu-pipeline
+rules     = ["CLAUDE.md", "docs/guides/dev-workflow.md"]
+current   = ["README.md", "docs/README.md", "docs/architecture/", "docs/guides/", "tools/verify/README.md"]
+decisions = ["docs/TECHNICAL_NOTES.md", "docs/decisions/", "docs/planning/roadmap.md", "docs/superpowers/"]
+todo      = ["docs/planning/open-items.md"]
+
+allow_missing = ["shaders/compiled/"]   # written by the build

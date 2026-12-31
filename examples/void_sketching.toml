@@ -1,0 +1,6 @@
+# Trial settings for Gavin-Dementia/void_sketching.
+# spec/ and writing/ have non-ASCII file names, which this version skips.
+rules   = ["CLAUDE.md"]
+current = ["README.md", "skill/README.md"]
+
+ignore = ["books/"]   # sample book, input for the tool

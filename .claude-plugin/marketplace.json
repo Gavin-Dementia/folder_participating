@@ -1,0 +1,12 @@
+{
+  "name": "doc-sort",
+  "owner": { "name": "GavinTu" },
+  "description": "doc-sort: check a repository's documents by kind.",
+  "plugins": [
+    {
+      "name": "doc-sort",
+      "source": "./",
+      "description": "Lists references to missing files, files that are too long, files outside the index and files without a kind."
+    }
+  ]
+}

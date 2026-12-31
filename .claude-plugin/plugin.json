@@ -1,0 +1,9 @@
+{
+  "name": "doc-sort",
+  "version": "0.1.0",
+  "description": "Checks a repository's .md files, sorted by kind (rules, current, decisions, todo, reference): references to missing files or sections, files that are too long, files outside the index, files without a kind. Reads only.",
+  "author": { "name": "GavinTu" },
+  "homepage": "https://github.com/Gavin-Dementia/folder_partipating",
+  "repository": "https://github.com/Gavin-Dementia/folder_partipating",
+  "keywords": ["docs", "markdown", "links", "organization"]
+}
