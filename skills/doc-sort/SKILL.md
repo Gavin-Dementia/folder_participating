@@ -84,7 +84,9 @@ separately from the moves:
 | Build | `docs/guides/dev-workflow.md` | [4. Building](docs/guides/dev-workflow.md#4-building) |
 ```
 
-Take the rows from what the documents say; do not invent tasks. Linked sections
+Take the rows from what the documents say; do not invent tasks. Keep it to the ten
+or so tasks that come up most: CLAUDE.md is read every time. If it already has a
+list such as "Read first", propose the table in its place, not beside it. Linked sections
 are covered by the check, so run it after adding the table.
 
 ## Settings

@@ -21,7 +21,7 @@ command that undoes everything. Files that hold two kinds are listed, not split.
 Needs git and Python 3.11 or newer.
 
 ```
-/plugin install doc-sort --marketplace Gavin-Dementia/folder_partipating
+/plugin install doc-sort --marketplace Gavin-Dementia/folder_participating
 ```
 
 Then, in any repository: `/doc-sort check`

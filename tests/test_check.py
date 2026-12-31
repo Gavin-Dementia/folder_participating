@@ -1,4 +1,5 @@
 """Run: python -m unittest discover tests"""
+import os
 import subprocess
 import sys
 import tempfile
@@ -174,6 +175,12 @@ class Check(unittest.TestCase):
         code, out = self.check({}, "--config", str(cfg))
         self.assertEqual(code, 0, out)
         self.assertEqual(before, {p: p.stat().st_mtime_ns for p in self.root.rglob("*")})
+
+    def test_output_is_utf8_whatever_the_system_uses(self):
+        self.write({"README.md": "`g.md` §9", "g.md": "## 1. One"})
+        r = subprocess.run([sys.executable, str(SCRIPT), "check", "--repo", str(self.root)],
+                           capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+        self.assertIn("g.md §9", r.stdout.decode("utf-8"))
 
     def test_no_docs_or_no_repo(self):
         with tempfile.TemporaryDirectory() as d:

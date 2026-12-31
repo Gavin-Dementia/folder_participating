@@ -158,7 +158,7 @@ class Repo:
         self.submodules = self.find_submodules()
         # links to this repository's own GitHub pages are links to its files
         config = subprocess.run(["git", "-C", self.root, "config", "--get", "remote.origin.url"],
-                                capture_output=True, text=True).stdout.strip()
+                                capture_output=True, encoding="utf-8", errors="replace").stdout.strip()
         name = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", config)
         self.own_url = name and re.compile(
             rf"^https://github\.com/{re.escape(name[1])}/(?:blob|tree)/(?:main|master|HEAD)/", re.I)

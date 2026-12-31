@@ -21,7 +21,8 @@ import tidying
 
 def main():
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="backslashreplace")
+        # Windows would use its own code page in a pipe, and the reader expects UTF-8
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     ap = argparse.ArgumentParser(prog="doc-sort", description="Check and tidy a repository's documents.")
     sub = ap.add_subparsers(dest="command", required=True)
     for name, text in (("check", "list problems; reads only"),
