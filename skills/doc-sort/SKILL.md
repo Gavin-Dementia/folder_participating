@@ -1,6 +1,6 @@
 ---
 name: doc-sort
-description: "Checks a git repository's .md files, sorted by kind (rules, current, decisions, todo, reference). Use for /doc-sort and when the user asks to check or audit a repository's documents: references to files or sections that no longer exist, documents that are too long, documents CLAUDE.md / README.md do not lead to, documents without a kind, or setting up .doc-sort.toml. Not for writing documents or for checking code."
+description: "Checks a git repository's .md files, sorted by kind (rules, current, decisions, todo, reference). Use for /doc-sort and when the user asks to check or audit a repository's documents: references to files or sections that no longer exist, documents that are too long, documents CLAUDE.md / README.md do not lead to, documents without a kind, moving documents to the folder of their kind with every reference corrected, or setting up .doc-sort.toml. Not for writing documents or for checking code."
 ---
 
 # doc-sort
@@ -8,7 +8,7 @@ description: "Checks a git repository's .md files, sorted by kind (rules, curren
 | User says | Do |
 |---|---|
 | `/doc-sort check`, `/doc-sort`, `/doc-sort 查` | Run the check, report the result |
-| `/doc-sort tidy`, `/doc-sort 整理` | Say it is not built yet (planned for the second version). Do not move files by hand in its place |
+| `/doc-sort tidy`, `/doc-sort 整理`, "sort these documents" | See Tidy |
 | "set up doc-sort here" | See Settings |
 
 ## Check
@@ -32,6 +32,61 @@ references it skipped. Do not fix anything unless the user asks. A hit can be a
 false one, such as a name used as an example: read the line before calling it
 broken. For names that are rightly absent, suggest `allow_missing`.
 
+## Tidy
+
+You judge what each document is; the script moves files and corrects references.
+Move nothing by hand.
+
+1. Run the check. Read every document it does not already know the kind of.
+2. Write a plan outside the repository (a temporary folder), one entry per document:
+
+   ```toml
+   [[file]]
+   path = "docs/why-dag.md"
+   kind = "decisions"
+   to   = "docs/decisions/why-dag.md"   # leave out if it stays
+
+   [[file]]
+   path  = "docs/bugs.md"               # holds two kinds: name the headings
+   mixed = { todo = ["Open"], decisions = ["Fixed"] }
+   ```
+
+   Where to: the folder the repository already uses for that kind. If there is
+   none, and three files or more are of that kind, a new one: `docs/guides`
+   (rules), `docs/architecture` (current), `docs/decisions`, `docs/planning`
+   (todo), `docs/reference`. Otherwise leave the file. "Nothing to move" is a good
+   answer. README, CLAUDE, CONTRIBUTING, LICENSE and the like never move.
+3. Preview. It changes nothing:
+
+   ```
+   python "${CLAUDE_PLUGIN_ROOT}/skills/doc-sort/scripts/doc_sort.py" tidy --plan FILE
+   ```
+
+   `--edits` also prints every reference that would change.
+4. Show the user the numbered list, the mixed files and the references to look at
+   by hand. Ask which numbers to move.
+5. Only with their answer, the same command with `--pick all`, `--pick 1,3-5` or
+   `--except 2`, and `--apply`. It refuses while there are uncommitted changes.
+6. Report the new problems it lists, and the command it prints to go back. Go
+   through the references left by hand with the user. If `.doc-sort.toml` no
+   longer fits, propose the change. The program's own build and tests are not run:
+   say so. Do not commit unless asked.
+
+Mixed files are only listed. Splitting one changes its text, so it is a separate
+job, done if the user asks.
+
+**Reading table.** After the moves, offer a table for `CLAUDE.md`, agreed to
+separately from the moves:
+
+```
+| To do this | Read | Section |
+|---|---|---|
+| Build | `docs/guides/dev-workflow.md` | [4. Building](docs/guides/dev-workflow.md#4-building) |
+```
+
+Take the rows from what the documents say; do not invent tasks. Linked sections
+are covered by the check, so run it after adding the table.
+
 ## Settings
 
 `.doc-sort.toml` at the repository's top. Without it the check still runs, but
@@ -52,6 +107,7 @@ decisions = ["docs/decisions/"]
 todo      = ["docs/planning/open-items.md"]
 
 ignore        = ["examples/"]        # not read at all
+keep          = ["docs/notes.md"]    # tidy never moves it
 allow_missing = ["build/generated/"] # fine if it does not exist
 max_lines     = 300                  # the default
 ```

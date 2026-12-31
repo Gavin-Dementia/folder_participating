@@ -2,4 +2,5 @@ rules     = ["skills/doc-sort/SKILL.md"]
 current   = ["README.md"]
 decisions = ["docs/design.md"]
 
-allow_missing = ["CLAUDE.md"]   # named as a file in other repositories
+# named as they appear in other repositories
+allow_missing = ["CLAUDE.md", "docs/guides", "docs/architecture", "docs/decisions", "docs/planning", "docs/reference"]

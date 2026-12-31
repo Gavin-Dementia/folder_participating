@@ -32,9 +32,21 @@ not by the steps of a job.
 "Which file, which section" is an idea from
 [ICM](https://github.com/RinDig/Interpretable-Context-Methodology). The check covers
 section references that are already written. A table in `CLAUDE.md` (task, file,
-section) is left to `tidy`.
+section) is drafted by Claude during `tidy` and agreed to separately.
 
-## Second version: `tidy`
+## Tidy
 
-List each file with its kind, where it would move, and every place that names it,
-source files included. Move only after the user agrees.
+- **Judgement and mechanics are apart.** Claude reads the documents and writes a
+  plan (kind, new place, headings of mixed files). The script checks the plan,
+  moves and edits. The plan stays outside the repository.
+- **Preview first.** `--apply` also needs the agreed numbers.
+- **All or nothing to undo.** It starts only from a clean working tree, so one
+  `git restore` brings everything back. It never commits.
+- **What is changed:** Markdown links, and full paths in any text file, byte for
+  byte otherwise (line endings and encodings stay). In `decisions` only links are
+  changed: an old path in the text is part of the record.
+- **What is only listed:** paths that cannot be tied to the file with certainty,
+  and anything in files with non-ASCII names or under `ignore`.
+- **Mixed files are not split.** That changes content.
+
+`checking.py` finds problems, `tidying.py` moves files, `doc_sort.py` is the command.
