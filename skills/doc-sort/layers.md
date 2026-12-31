@@ -31,9 +31,9 @@ One table in the overview, with these three column titles
 ```
 | Topic | Before changing | Details |
 |---|---|---|
-| Shadows | `src/shadow/`, `shaders/shadow_*` | [shadows.md](shadows.md) |
+| Shadows | `src/shadow/`, `shaders/shadow_*` | [Shadows](#shadows), [shadows.md](shadows.md) |
 | Camera | `core/Camera.*` | [Camera](#camera) |
-| Ray tracing | `vulkan/raytracing/` | [ray-tracing.md](ray-tracing.md) |
+| Ray tracing | `vulkan/raytracing/` | [Ray tracing](#ray-tracing), [ray-tracing.md](ray-tracing.md) |
 ```
 
 - **Topic:** a fixed name. Comments in the code say `"Shadows" in overview.md` and
@@ -45,7 +45,9 @@ One table in the overview, with these three column titles
   has its header and its source in two trees. For C and C++, naming the header or the
   source is enough: the same name in the same module is one unit.
 - **Details:** a link to a file or a section. A topic that stays in the overview
-  links to its section there.
+  links to its section there. A topic that moved but left rules in the overview links
+  to both, the section with the rules and the details file. With only the file, a
+  reader who follows the table misses the rules.
 
 One table, one step: no details file has a map of its own. Six to ten rows. More
 means that the topics are too small.
