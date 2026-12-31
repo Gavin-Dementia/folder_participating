@@ -98,7 +98,7 @@ def spread(folders, entries, repo, kind_of):
 
 
 def check_mixed(name, mixed, repo):
-    titles = [h[2] for h in headings(repo.read(name))]
+    titles = [h[2] for h in checking.headings(repo.read(name))]
     if not isinstance(mixed, dict) or len(mixed) < 2 or set(mixed) - set(KINDS):
         raise Stop(f"{name}: mixed needs two kinds or more, each with its headings")
     for k, names in mixed.items():
@@ -161,18 +161,6 @@ def pick(count, chosen, leave):
     return every if not chosen or chosen == "all" else numbers(chosen)
 
 
-def headings(text):
-    """(line, level, title, last line of the section)"""
-    found = []
-    for n, line in checking.prose(text):
-        m = checking.HEADING.match(line)
-        if m:
-            found.append((n, len(line.lstrip()) - len(line.lstrip().lstrip("#")), m[1]))
-    end = len(text.splitlines())
-    return [(n, level, title, next((n2 - 1 for n2, l2, _ in found if n2 > n and l2 <= level), end))
-            for n, level, title in found]
-
-
 # --- finding the references -------------------------------------------------
 
 class References:
@@ -206,13 +194,7 @@ class References:
             self.scan(f, data, md, hands_off, decisions)
 
     def load(self, f):
-        full = os.path.join(self.repo.root, f)
-        if f in self.repo.submodules or os.path.islink(full) or not os.path.isfile(full):
-            return None
-        with open(full, "rb") as h:
-            data = h.read()
-        # surrogateescape gives back the very same bytes, whatever the encoding
-        return None if b"\0" in data else data.decode("utf-8", "surrogateescape")
+        return self.repo.raw(f)
 
     def scan(self, f, text, md, hands_off, decisions):
         if not md and not self.other.search(text):
@@ -357,7 +339,7 @@ def tidy(repo, conf, conf_path, args):
     if any(e.mixed for e in entries):
         print("\nMixed, worth splitting by hand")
         for e in (e for e in entries if e.mixed):
-            sections = {h[2]: h for h in headings(repo.read(e.path))}
+            sections = {h[2]: h for h in checking.headings(repo.read(e.path))}
             print(f"  {e.path}")
             for k, names in e.mixed.items():
                 for n in names:

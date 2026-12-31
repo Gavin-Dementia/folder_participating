@@ -62,4 +62,18 @@ section) is drafted by Claude during `tidy` and agreed to separately.
   and anything in files with non-ASCII names or under `ignore`.
 - **Mixed files are not split.** That changes content.
 
-`checking.py` finds problems, `tidying.py` moves files, `doc_sort.py` is the command.
+## Layers and the map
+
+- **Layers follow when a document is read**, kinds follow what it holds. The layer
+  is judgement, so it is in the instructions (`layers.md`) and not a setting.
+- **The map is a Markdown table in the overview**, not a file of its own: people read
+  it too, and it stays next to the text it leads to. `map` in the settings names the
+  document. Without it nothing is checked and the output is as before.
+- **One step only.** A map that leads to another map brings back the long search.
+- **`find` does not guess.** It names the closest rows, or says that there is none.
+- **Quoted names are checked only right beside the overview's name.** Missing some is
+  better than false alarms in source files.
+- **`layers.md` is read only when needed**, as it recommends itself.
+
+`checking.py` finds problems, `tidying.py` moves files, `mapping.py` reads the map,
+`doc_sort.py` is the command.

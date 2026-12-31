@@ -63,8 +63,11 @@ def load_settings(path):
         if key == "max_lines":
             if type(value) is not int or value < 1:
                 raise Stop(f"{path}: max_lines must be a whole number above 0")
+        elif key == "map":
+            if not isinstance(value, str) or not value:
+                raise Stop(f"{path}: map must be the path of one document")
         elif key not in lists:
-            raise Stop(f"{path}: unknown key '{key}' (known: {', '.join(lists)}, max_lines)")
+            raise Stop(f"{path}: unknown key '{key}' (known: {', '.join(lists)}, max_lines, map)")
         elif not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
             raise Stop(f"{path}: {key} must be a list of paths")
     kind_of = {}
@@ -134,21 +137,36 @@ def references(text, own_url=None):
             yield Ref(n, target, path, anchor, s and s[1], True, *m.span(group))
 
 
+def headings(text):
+    """(line, level, title, last line of the section)"""
+    found = []
+    for n, line in prose(text):
+        m = HEADING.match(line)
+        if m:
+            found.append((n, len(line.lstrip()) - len(line.lstrip().lstrip("#")), m[1]))
+    end = len(text.splitlines())
+    return [(n, level, title, next((n2 - 1 for n2, l2, _ in found if n2 > n and l2 <= level), end))
+            for n, level, title in found]
+
+
+def titles(text):
+    """(anchor, section number or None) of each heading, in order."""
+    out, seen = [], collections.Counter()
+    for _, _, raw, _ in headings(text):
+        title = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", raw)
+        slug = re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
+        number = re.match(r"§?\s*(\d+(?:\.\d+)*)(?=[.):\s]|$)", title)
+        out.append((f"{slug}-{seen[slug]}" if seen[slug] else slug, number and number[1]))
+        seen[slug] += 1
+    return out
+
+
 def sections(text):
     """(anchors a link can use, section numbers) of a document."""
-    anchors, numbers, seen = set(), set(), collections.Counter()
+    known = titles(text)
+    anchors, numbers = {a for a, _ in known}, {n for _, n in known if n}
     for _, line in prose(text):
         anchors.update(re.findall(r"<[^>]+\b(?:id|name)=[\"']([^\"']+)", line))
-        m = HEADING.match(line)
-        if not m:
-            continue
-        title = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", m[1])
-        slug = re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
-        anchors.add(f"{slug}-{seen[slug]}" if seen[slug] else slug)
-        seen[slug] += 1
-        number = re.match(r"§?\s*(\d+(?:\.\d+)*)(?=[.):\s]|$)", title)
-        if number:
-            numbers.add(number[1])
     return anchors, numbers
 
 
@@ -207,6 +225,16 @@ class Repo:
     def read(self, path):
         with open(os.path.join(self.root, path), encoding="utf-8-sig", errors="replace") as f:
             return f.read()
+
+    def raw(self, path):
+        """Any text file, or None. surrogateescape gives back the very same bytes,
+        whatever the encoding."""
+        full = os.path.join(self.root, path)
+        if path in self.submodules or os.path.islink(full) or not os.path.isfile(full):
+            return None
+        with open(full, "rb") as f:
+            data = f.read()
+        return None if b"\0" in data else data.decode("utf-8", "surrogateescape")
 
     def resolve(self, doc, ref):
         """(state, path): state is 'found', 'missing', 'submodule' (another
@@ -327,8 +355,10 @@ def analyse(repo, conf, conf_name):
                   in_decisions, unread_refs, unknown_sections, in_submodules)
 
 
-def check(repo, conf, conf_name):
+def check(repo, conf, conf_name, map=None):
     r = analyse(repo, conf, conf_name)
+    if map:     # what is wrong in its rows is listed there
+        r = r._replace(missing=[m for m in r.missing if m[0] != map.doc or m[1] not in map.lines])
     aside = []
     if len(r.every) > len(r.seen):
         aside.append(f"{len(r.every) - len(r.seen)} ignored")
@@ -363,7 +393,11 @@ def check(repo, conf, conf_name):
         s = "s" * (r.in_submodules != 1)
         block("Submodules", [f"{p}  {url}" for p, url in repo.submodules.items()],
               [f"other projects: not read, {r.in_submodules} reference{s} into them not checked"])
-    return bool(r.missing or r.long or r.lost or r.none)
+    wrong = map.problems() if map else []
+    if map:
+        block("Map", wrong, [f"{map.doc}: {len(map.rows)} topics, {map.names_read} quoted names of its sections "
+                             "found in other files"])
+    return bool(r.missing or r.long or r.lost or r.none or wrong)
 
 
 def where(doc, line, text):

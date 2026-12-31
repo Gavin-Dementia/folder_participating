@@ -22,6 +22,14 @@ project is, lists the files it would create (`CLAUDE.md`, an index, a setup guid
 todo list and the settings) and writes them after you agree. Files that exist are
 left as they are.
 
+`/doc-sort find src/shadow/map.cpp` says what to read before changing that file, from
+a table in your overview document (topic, paths, details). It only reads.
+
+`/doc-sort layers` helps to make that table and to split an overview that has grown
+long: what is read every time, what before a change of that sort, and what only for
+one topic. It proposes first and changes what you agree to. How it decides is in
+[`layers.md`](skills/doc-sort/layers.md).
+
 ## Install
 
 Needs git and Python 3.11 or newer.
@@ -52,6 +60,8 @@ in [`examples/`](examples/).
   file, or its first folder exists. If a whole folder is gone, other paths into it are missed.
 - `tidy` changes a reference when the full path is written out. Others, such as a path
   split over two lines, are listed for you to look at.
+- With a map set, `check` also looks at names quoted right beside the overview's name, such as
+  `"Shadows" in overview.md`, in every text file. Other wordings, and quotes split over two lines, are missed.
 - Section numbers (`§3`) are checked only in files with numbered headings.
 
 ## Working on it

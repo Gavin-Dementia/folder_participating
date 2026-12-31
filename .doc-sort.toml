@@ -1,4 +1,4 @@
-rules     = ["skills/doc-sort/SKILL.md"]
+rules     = ["skills/doc-sort/SKILL.md", "skills/doc-sort/layers.md"]
 current   = ["README.md"]
 decisions = ["docs/design.md"]
 
