@@ -181,7 +181,7 @@ class Map(unittest.TestCase):
     def test_modules_and_full_paths_together_the_closest_wins(self):
         self.modules([("Wide", "`src/vk/`, `include/vk/`"), ("RT", "`vk/rt/`"), ("Deep", "`src/vk/rt/deep/`"),
                       ("Header", "`include/vk/rt/a.h`"), ("All", "`src/`"), ("B", "`vk/b.*`")])
-        for f, topic in [("src/vk/rt/a.cpp", "RT"), ("include/vk/rt/a.h", "Header"), ("src/vk/rt/deep/c.cpp", "Deep"),
+        for f, topic in [("src/vk/rt/a.cpp", "Header"), ("include/vk/rt/a.h", "Header"), ("src/vk/rt/new.cpp", "RT"), ("src/vk/rt/deep/c.cpp", "Deep"),
                          ("src/vk/new.cpp", "Wide"), ("src/main.cpp", "All"), ("src/vk/b.cpp", "B"), ("include/vk/b.h", "B")]:
             self.assertEqual(self.topics(f), [topic], f)
         self.modules([("Module", "`vk/rt/deep/`"), ("Star", "`*/vk/rt/`")])
@@ -193,6 +193,32 @@ class Map(unittest.TestCase):
         self.assertEqual(self.topics("vk/b.*"), ["VK"])
         self.assertEqual(self.topics("vk/new.cpp"), ["VK"])
         self.assertEqual(self.topics("gone/new.cpp"), [])
+
+    def test_either_column_title(self):
+        self.write({"docs/overview.md": GOOD.replace("Before changing", "Read before changing")})
+        self.assertEqual(self.run_tool("check")[0], 0)
+        self.assertEqual(self.topics("src/rt/a.cpp"), ["Ray tracing"])
+
+    def test_a_header_stands_for_its_source_too(self):
+        more = ("src/vk/rt/a_test.cpp", "src/vk/a.cpp", "shaders/x.frag", "tools/b.h", "tools/b.c")
+        self.modules([("A", "`include/vk/rt/a.h`"), ("Folder", "`src/vk/rt/`, `vk/`"), ("X", "`shaders/x.comp`"),
+                      ("B", "`tools/b.h`"), ("C", "`src/vk/rt/deep/c.cpp`")], *more)
+        for f, topic in [("src/vk/rt/a.cpp", "A"), ("include/vk/rt/a.h", "A"), ("src\\vk\\rt\\a.cpp", "A"),
+                         ("src/vk/rt/a_test.cpp", "Folder"), ("src/vk/a.cpp", "Folder"), ("include/vk/rt/deep/c.hpp", "C"),
+                         ("tools/b.c", "B"), ("shaders/x.comp", "X")]:
+            self.assertEqual(self.topics(f), [topic], f)
+        self.assertEqual(self.topics("shaders/x.frag"), [], "only C and C++ files come in pairs")
+        self.assertEqual(self.topics("tools/src/vk/rt/a.cpp"), [])
+        self.modules([("Header", "`include/vk/rt/a.h`"), ("Source", "`src/vk/rt/a.cpp`"), ("Module", "`vk/b.h`"),
+                      ("Star", "`src/vk/*`")])
+        self.assertEqual(self.topics("src/vk/rt/a.cpp"), ["Source"], "the file itself is closer than its pair")
+        self.assertEqual(self.topics("include/vk/rt/a.h"), ["Header"])
+        self.assertEqual(self.topics("src/vk/b.cpp"), ["Module"])
+
+    def test_a_header_that_is_gone_is_a_problem_even_if_its_source_is_there(self):
+        code, out = self.modules([("C", "`include/vk/rt/deep/c.h`")])
+        self.assertEqual(code, 1)
+        self.assertIn("include/vk/rt/deep/c.h  matches no file", out)
 
     def test_a_module_that_is_nowhere_is_a_problem(self):
         for gone in ("vk/gone/", "nope", "src/rt/vk/", "(root)"):

@@ -24,7 +24,8 @@ left as they are.
 
 `/doc-sort where src/shadow/map.cpp` says what to read before changing that file, from
 a table in your overview document (topic, paths, details). The table can name a module:
-`vulkan/frame` stands for that folder under both `src/` and `include/`. It only reads.
+`vulkan/frame` stands for that folder under both `src/` and `include/`. A header stands
+for its source file too, and the other way round. It only reads.
 
 `/doc-sort layers` helps to make that table and to split an overview that has grown
 long: what is read every time, what before a change of that sort, and what only for

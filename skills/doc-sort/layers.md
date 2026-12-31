@@ -25,7 +25,8 @@ when it is not followed stays in the overview, even if it is about one topic.
 
 ## The map
 
-One table in the overview, with these three column titles:
+One table in the overview, with these three column titles
+("Read before changing" does as well as "Before changing"):
 
 ```
 | Topic | Before changing | Details |
@@ -41,7 +42,8 @@ One table in the overview, with these three column titles:
   the repository's top. The closest one wins. Leave out a source root at the top (`src`,
   `include`, `lib` and the like) to name a module: `vulkan/raytracing/` is both
   `src/vulkan/raytracing/` and `include/vulkan/raytracing/`. Prefer that where a class
-  has its header and its source in two trees.
+  has its header and its source in two trees. For C and C++, naming the header or the
+  source is enough: the same name in the same module is one unit.
 - **Details:** a link to a file or a section. A topic that stays in the overview
   links to its section there.
 

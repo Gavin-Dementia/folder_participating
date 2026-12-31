@@ -17,7 +17,9 @@ from checking import Stop, kind, parents
 
 # taken out of a path to get its module, when at the top (the rule of code_tograph)
 SOURCE_ROOTS = ("src", "source", "sources", "include", "includes", "inc", "lib", "libs")
+PAIRED = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl")     # a header and its source
 COLUMNS = ("topic", "before changing", "details")
+SAME_TITLE = {"read before changing": "before changing"}
 Row = collections.namedtuple("Row", "line topic paths details")
 
 
@@ -45,6 +47,7 @@ def rows(text, own_url=None):
             continue
         if order is None:
             names = [plain(line[a:b]).lower() for a, b in cells(line)]
+            names = [SAME_TITLE.get(n, n) for n in names]
             if set(COLUMNS) <= set(names) and i + 1 < len(lines) and re.fullmatch(r"[\s|:\-]*-[\s|:\-]*", lines[i + 1][1]):
                 order = [names.index(c) for c in COLUMNS]
             continue
@@ -73,12 +76,30 @@ class Place:
         self.rule = re.compile(rf"{root}{body}(?:/.*)?" if p != "." else ".*", re.I)
         if p == ".":
             self.depth = 0
+        self.pair = None if "*" in p else same_unit(p)
 
     def closeness(self, path):
         """None if the path is not in this place. Deeper is closer, then the one that
         spells out more."""
         m = self.rule.fullmatch(path)
         return m and (self.depth + bool(m.groupdict().get("root")), self.spelled)
+
+    def closeness_of_pair(self, path):
+        """The same, where a header also stands for its source and the other way round.
+        The file itself is closer than its pair."""
+        close = self.closeness(path)
+        if close or not self.pair or same_unit(path) != self.pair:
+            return close
+        return path.count("/") + 1, len(posixpath.splitext(path)[0])
+
+
+def same_unit(path):
+    """include/vulkan/A.h and src/vulkan/A.cpp are both vulkan/a; None for other files."""
+    stem, ext = posixpath.splitext(path.lower())
+    if ext not in PAIRED:
+        return None
+    top, _, rest = stem.partition("/")
+    return rest if rest and top in SOURCE_ROOTS else stem
 
 
 class Map:
@@ -97,7 +118,7 @@ class Map:
         if not self.there:
             return [f"{self.doc}  is not an .md file of this repository"]
         if not self.rows:
-            return [f"{self.doc}  has no table with the columns Topic, Before changing, Details"]
+            return [f"{self.doc}  has no table with the columns Topic, Before changing (or Read before changing), Details"]
         out, first = [], {}
         for r in self.rows:
             def add(text):
@@ -191,7 +212,7 @@ class Map:
         for path in self.paths(query):
             score = {}                  # {row's line: how close its closest place is}
             for r in self.rows:
-                close = [c for p in r.paths if (c := Place(p).closeness(path))]
+                close = [c for p in r.paths if (c := Place(p).closeness_of_pair(path))]
                 if close:
                     score[r.line] = max(close)
             best = max(score.values(), default=None)
@@ -216,7 +237,7 @@ class Map:
         """Topics with a file in the folder asked for."""
         folders = tuple(p.casefold() + "/" for p in self.paths(query))
         files = [f for f in self.repo.files if f.casefold().startswith(folders)]
-        return [r for r in self.rows if any(Place(p).closeness(f) for p in r.paths for f in files)]
+        return [r for r in self.rows if any(Place(p).closeness_of_pair(f) for p in r.paths for f in files)]
 
     def from_top(self, query):
         if os.path.isabs(query):

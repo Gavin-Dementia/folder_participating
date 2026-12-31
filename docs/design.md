@@ -73,6 +73,8 @@ section) is drafted by Claude during `tidy` and agreed to separately.
 - **`where` does not guess.** It names the closest rows, or says that there is none. It is
   not called `find`, because code_tograph has a `find` for functions and both are
   used in one repository. The exit codes mean the same in both.
+- **A header and its source are one unit** in the map: people name the header. The check
+  still wants the named file itself to exist.
 - **Modules as in code_tograph:** a source root at the top is left out, so that a row covers a
   class's header and source. Only the rule is borrowed: code_tograph need not be there.
 - **Quoted names are checked only right beside the overview's name.** Missing some is
