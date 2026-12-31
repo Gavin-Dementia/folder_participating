@@ -34,7 +34,7 @@ class Tidy(unittest.TestCase):
         self.git("commit", "-qm", "x")
 
     def tidy(self, plan, *args):
-        (self.out / "plan.toml").write_text(plan, encoding="utf-8")
+        (self.out / "plan.toml").write_bytes(plan if isinstance(plan, bytes) else plan.encode())
         r = subprocess.run([sys.executable, str(SCRIPT), "tidy", "--repo", str(self.root),
                             "--plan", str(self.out / "plan.toml"), *args],
                            capture_output=True, text=True, encoding="utf-8", timeout=20)
@@ -123,6 +123,21 @@ class Tidy(unittest.TestCase):
         subprocess.run(["git", "-C", undo[1], *undo[2].split()], check=True)
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_plan_that_is_not_utf8(self):
+        self.commit({"README.md": "", "docs/a.md": "", "docs/b.md": "# B\n\n## Phase 24 \u2014 RT\n\n## Open\n"})
+        plan = MOVE + ('[[file]]\npath = "docs/b.md"\n'
+                       'mixed = { decisions = ["Phase 24 \u2014 RT"], todo = ["Open"] }\n')
+        before = self.snapshot()
+        for encoding in ("cp950", "utf-16"):
+            code, out = self.tidy(plan.encode(encoding), "--pick", "all", "--apply")
+            self.assertEqual(code, 2, out)
+            self.assertIn("plan.toml is not UTF-8 (line", out)
+            self.assertNotIn("TOML:", out)
+            self.assertEqual(self.snapshot(), before)
+        code, out = self.tidy(plan.encode("utf-8-sig"))
+        self.assertEqual(code, 0, out)
+        self.assertIn("Phase 24 \u2014 RT", out)
 
     def test_apply_refuses(self):
         self.commit({"README.md": "", "docs/a.md": ""})

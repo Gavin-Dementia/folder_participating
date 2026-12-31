@@ -39,7 +39,10 @@ You judge what each document is; the script moves files and corrects references.
 Move nothing by hand.
 
 1. Run the check. Read every document it does not already know the kind of.
-2. Write a plan outside the repository (a temporary folder), one entry per document:
+2. Write a plan outside the repository (a temporary folder), one entry per document.
+   Use the Write tool: the plan must be UTF-8, and on Windows the output of
+   `print` sent to a file with `>` is not. If a script has to make it, open the
+   file with `open(path, "w", encoding="utf-8")`.
 
    ```toml
    [[file]]
@@ -132,7 +135,8 @@ list in step 3.
 
 ## Settings
 
-`.doc-sort.toml` at the repository's top. Without it the check still runs, but
+`.doc-sort.toml` at the repository's top, in UTF-8: use the Write tool, as for a
+plan. Without it the check still runs, but
 kinds are not checked.
 
 | Kind | Holds |

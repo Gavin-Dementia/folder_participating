@@ -162,6 +162,19 @@ class Check(unittest.TestCase):
             self.assertEqual(code, 2, text)
             self.assertIn(msg, out)
 
+    def test_settings_that_are_not_utf8(self):
+        text = '# Phase 24 \u2014 notes\ncurrent = ["README.md"]\n'
+        for encoding in ("cp950", "utf-16"):
+            self.write({"README.md": ""})
+            (self.root / ".doc-sort.toml").write_bytes(text.encode(encoding))
+            code, out = self.check({})
+            self.assertEqual(code, 2, out)
+            self.assertIn(".doc-sort.toml is not UTF-8 (line 1). Save it again as UTF-8", out)
+            self.assertNotIn("TOML:", out)
+        (self.root / ".doc-sort.toml").write_bytes(text.encode("utf-8-sig"))
+        code, out = self.check({})
+        self.assertEqual(code, 0, out)
+
     def test_settings_entry_that_matches_nothing(self):
         code, out = self.check({".doc-sort.toml": 'current = ["README.md", "gone/"]', "README.md": ""})
         self.assertEqual(code, 1)

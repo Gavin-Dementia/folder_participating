@@ -7,7 +7,6 @@ import collections
 import os
 import posixpath
 import re
-import tomllib
 import urllib.parse
 
 import checking
@@ -25,13 +24,7 @@ Edit = collections.namedtuple("Edit", "line start end new target")
 # --- the plan ---------------------------------------------------------------
 
 def load_plan(path, repo, conf):
-    try:
-        with open(path, encoding="utf-8-sig") as f:
-            data = tomllib.loads(f.read())
-    except OSError as e:
-        raise Stop(f"cannot read {path}: {e.strerror}")
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
-        raise Stop(f"{path} is not valid TOML: {e}")
+    data = checking.load_toml(path)
     files = data.get("file")
     if set(data) != {"file"} or not isinstance(files, list) or not all(isinstance(f, dict) for f in files):
         raise Stop(f"{path}: expected only [[file]] entries")

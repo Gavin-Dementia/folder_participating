@@ -41,14 +41,23 @@ def git(root, *args):
 
 # --- settings ---------------------------------------------------------------
 
-def load_settings(path):
+def load_toml(path):
+    """Never guesses an encoding: a wrong guess could name the wrong file."""
     try:
-        with open(path, encoding="utf-8-sig") as f:
-            conf = tomllib.loads(f.read())
+        with open(path, "rb") as f:
+            data = f.read()
+        return tomllib.loads(data.decode("utf-8-sig").replace("\r\n", "\n"))
     except OSError as e:
         raise Stop(f"cannot read {path}: {e.strerror}")
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+    except UnicodeDecodeError as e:
+        line = e.object[:e.start].count(b"\n") + 1
+        raise Stop(f"{path} is not UTF-8 (line {line}). Save it again as UTF-8")
+    except tomllib.TOMLDecodeError as e:
         raise Stop(f"{path} is not valid TOML: {e}")
+
+
+def load_settings(path):
+    conf = load_toml(path)
     lists = KINDS + ("ignore", "keep", "allow_missing")
     for key, value in conf.items():
         if key == "max_lines":
